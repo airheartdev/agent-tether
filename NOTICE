@@ -1,0 +1,4 @@
+The container seccomp policy is derived from Moby's Apache-2.0 licensed default
+profile at https://github.com/moby/profiles/tree/8c7b0d245fcc96dcb12ded02e1c2a976933cda90.
+AgentTether removes process inspection, BPF, performance event and userfaultfd
+permissions and adds a getsid sentinel to verify runtime enforcement.

@@ -1,0 +1,53 @@
+name: Verify AgentTether
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test
+      - name: Check the attempt state machine and its mutations
+        run: |
+          export JAVA="$(command -v java)"
+          export TLA_JAR="$RUNNER_TEMP/tla2tools.jar"
+          curl --fail --location --retry 2 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$TLA_JAR"
+          bash model/run.sh
+  images:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        runtime: [runc, runsc]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install gVisor in the disposable build environment
+        if: matrix.runtime == 'runsc'
+        run: |
+          cd "$RUNNER_TEMP"
+          url=https://storage.googleapis.com/gvisor/releases/release/20261214.0/aarch64
+          curl -fsSL --retry 2 "$url/gvisor.tar.zstd" -o gvisor.tar.zstd
+          echo "f0432ea1927fa0a5bddb76678280c3d442cd52df64d22d6f5d5c19ba7945ac9d94e79d3047c349949e1e9d5bbf445006f0e7706cde395f3998b37e6d483becf3  gvisor.tar.zstd" | sha512sum --check
+          sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin
+          sudo runsc install -- --oci-seccomp
+          sudo systemctl restart docker
+      - name: Exercise both CLI profiles with local callbacks
+        env:
+          TETHER_RUNTIME: ${{ matrix.runtime }}
+        run: |
+          TETHER_IMAGE_claude=$(make image PROFILE=claude)
+          TETHER_IMAGE_codex=$(make image PROFILE=codex)
+          export TETHER_IMAGE_claude TETHER_IMAGE_codex
+          export TETHER_TEST_IMAGE="$TETHER_IMAGE_claude"
+          bash images/check.sh "$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex"
+          go test -race -count=1 -timeout 180s ./...

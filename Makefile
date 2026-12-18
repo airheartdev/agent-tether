@@ -1,0 +1,6 @@
+.PHONY: image test
+image:
+	@bash images/build.sh "$(PROFILE)" "$(RUNNER)"
+test:
+	go test -race ./...
+	GOOS=linux GOARCH=arm64 go vet ./...

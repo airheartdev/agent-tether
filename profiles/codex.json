@@ -1,0 +1,9 @@
+{
+ "id":"codex","version":"0.154.0","sha256":"9b7c1c7abdc26fc3c4f47c77656a8e9121def5483dbae830ef1ee561758448a9",
+ "executable":"/opt/codex","path":"/v1/responses","query":"","credential":"Authorization","value":"Bearer placeholder",
+ "args":["exec","-c","model_instructions_file=\"/tmp/cli/instructions.txt\"","-m","gpt-4.1","--json","--sandbox","read-only","--ephemeral","--ignore-user-config","--ignore-rules","--skip-git-repo-check","-c","model_provider=\"local\"","-c","web_search=\"disabled\""],
+ "env":["CODEX_HOME=/tmp/cli","LOCAL_CREDENTIAL=placeholder"],
+ "disabled":["skill_search","sleep_tool","tool_suggest","code_mode_host","code_mode","shell_tool","unified_exec","apps","plugins","remote_plugin","browser_use","computer_use","image_generation","multi_agent","hooks","view_image","remote_compaction_v2","unbounded_connection_retries","enable_request_compression"],
+ "omitted_schema_keywords":["minLength","maxLength","maxItems","uniqueItems","minimum","maximum"],
+ "discard":["list_mcp_resource_templates","list_mcp_resources","read_mcp_resource","request_user_input"],"prefix":""
+}

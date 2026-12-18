@@ -1,0 +1,7 @@
+{
+ "id":"claude","version":"2.1.346","sha256":"da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb",
+ "executable":"/opt/claude","path":"/v1/messages","query":"beta=true","credential":"X-Api-Key","value":"placeholder",
+ "args":["-p","--verbose","--input-format","stream-json","--output-format","stream-json","--tools","","--strict-mcp-config","--mcp-config","{\"mcpServers\":{\"tools\":{\"command\":\"/agent-tether-runner\"}}}","--setting-sources","","--no-session-persistence","--permission-mode","dontAsk","--prompt-suggestions","false"],
+ "env":["CLAUDE_CODE_TMPDIR=/tmp/cli","CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1","API_TIMEOUT_MS=600000","MAX_THINKING_TOKENS=0","CLAUDE_CODE_MAX_RETRIES=0","CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1","ANTHROPIC_API_KEY=placeholder","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1","CLAUDE_CODE_DISABLE_AUTO_MEMORY=1","DISABLE_AUTOUPDATER=1","DISABLE_TELEMETRY=1","DISABLE_AUTO_COMPACT=1","ENABLE_TOOL_SEARCH=false"],
+ "disabled":[],"discard":[],"prefix":"mcp__tools__"
+}
