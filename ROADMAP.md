@@ -16,7 +16,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 |---|---|---|
 | G1 | The host makes all provider calls; the box holds a placeholder credential. | Unchanged. |
 | G2 | Every request is checked against the host's own conversation. | The agent manages its own context, including compaction. The host checks each request's route, model and limits but not its history. |
-| G3 | A tool runs only if it matches the single outstanding model call. | A tool runs only if it matches a call in a model response the host returned. |
+| G3 | A tool runs only if it matches the single outstanding model call. | A tool runs only if it matches a call in a model response the host returned, and at most once per call ID; a replayed call is refused. |
 | G4 | One request is outstanding at a time. | Several requests may be in flight (the main agent and its subagents), and the host may send messages into the session at any time. |
 | G5 | Authority is revocable; a lease lasts at most 5 minutes. | Authority stays revocable; the lease is renewed through the Authority up to an operator-set ceiling (D7). |
 | G6 | A question stop ends the attempt. | Questions are host tools and do not end the session. |
@@ -30,9 +30,15 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 - **S2 Reattach.** A replacement host process reattaches to a running box after a restart or deploy.
 - **S3 Concurrent requests.** Several model requests may be in flight; the host attributes each to the agent or subagent that sent it.
 - **S4 Native CLI features.** The CLI's own context management and built-in tools are allowed as an opt-in. Built-in tools that need the network stay off.
+- **S5 Session caps.** Per-session ceilings on spend, model calls and concurrent requests, so one runaway session cannot spend without limit. This is the per-session part of D5.
+- **S6 Session model.** A new TLA+ model of the session state machine, covering long-lived sessions, host messages, concurrent requests, reattach and caps, with its configs passing in `model/run.sh`.
+- **F5 vendor terms first.** Before S4 ships, document what each vendor CLI's terms allow when it runs as a product's engine with the host's API key. The rest of F5 stays in group 5.
 
 ### 2. Core plumbing
 
+- **B1** Prior conversation as input, as an opt-in. It seeds a new session with a saved chat after the box is lost (a crash, or a redeploy that kills the box). In session mode the host does not check history, so B1 only seeds the session.
+- **D5** Concurrency limits and quotas per metadata key (C2), for example per customer. The per-session part is S5.
+- **C4 text deltas** A minimal stream of the model's text as it is written, so chat products can show it live. The full event stream stays deferred.
 - **D7** Longer bounded jobs through lease renewal (the base for S1).
 - **D2** Configurable limits under hard ceilings.
 - **B3** Structured tool results, with errors returned to the model.
@@ -60,11 +66,11 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 - **C1** Service mode, as HTTP+JSON over a Unix socket, with Python and TypeScript clients.
 - **C7** Stable error codes, built with C1. Go hosts already get typed errors and `NotSent`.
 - **F1** Freeze protocol v1, after code mode lands.
-- **F2, F3, F5** Supply chain, OpenTelemetry, vendor-terms guidance and threat model.
+- **F2, F3, F5** Supply chain, OpenTelemetry and the threat model. F5's vendor-terms guidance moves ahead of S4 (group 1).
 
 ## Not ruled on yet
 
-A3, A5, B1, B7, D3, D4 and D5. Until ruled on, they can be picked up at any time.
+A3, A5, B7, D3 and D4. Until ruled on, they can be picked up at any time.
 
 ## Rejected
 
@@ -74,7 +80,7 @@ A3, A5, B1, B7, D3, D4 and D5. Until ruled on, they can be picked up at any time
 
 ## Deferred
 
-- **C4 Streaming events.** Not now; revisit after the core plumbing.
+- **C4 full event stream.** Tool, model-call, question and exit events beyond text deltas. Not now; revisit after the core plumbing.
 
 ## Answers to the open questions
 
