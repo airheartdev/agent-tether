@@ -6,6 +6,10 @@ A release candidate. **It has been tested only on GitHub's hosted runners and de
 
 Supported for now: attempt mode and session mode on `linux/arm64` and `linux/amd64`, and code mode on `linux/arm64` under `runc` only. Native Windows is unsupported.
 
+### Known limitation
+
+In session mode, Codex shortens a tool result of about 12,000 bytes or more, and the host is not told. The model sees `…N tokens truncated…` in place of the missing part, but N can be far too low. Keep tool results under 10 KiB with Codex.
+
 ### Breaking changes since v0.1.0-rc.3
 
 Entries further down that are marked "Breaking" but not listed here change something that no release contained.

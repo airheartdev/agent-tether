@@ -1698,6 +1698,16 @@ func (a *blockingBeatRenewAuthority) RenewLease(_ context.Context, dur time.Dura
 	return time.Now().Add(dur), nil
 }
 
+// awaitOpeningRenewal waits until the session has renewed its lease, then starts
+// the count of concurrent heartbeat calls afresh. The opening renewal has a lane
+// of its own and may run beside a heartbeat, so a test about heartbeats waits
+// for it to end.
+func awaitOpeningRenewal(t *testing.T, renewals, active, concurrent *atomic.Int32) {
+	t.Helper()
+	require.Eventually(t, func() bool { return renewals.Load() > 0 && active.Load() == 0 }, 10*time.Second, time.Millisecond)
+	concurrent.Store(0)
+}
+
 // Heartbeat-lane serialization with independent shutdown progress: tearing down
 // while an uncooperative heartbeat RenewLease is still running keeps
 // beatPending occupied so Closing heartbeat ticks do not spawn concurrent
@@ -1747,8 +1757,10 @@ func TestSessionTeardownSerializesHeartbeatChecks(t *testing.T) {
 
 	// Open the session, then block the next Open RenewLease tick.
 	send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
+	awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 	auth.blockRenew.Store(true)
 	<-auth.entered
+	checksAtBlock := auth.checkLeaseCnt.Load()
 
 	// Initiate clean Shutdown while RenewLease is still blocked: shutdown's
 	// Authority.Check must proceed independently and emit the shutdown frame.
@@ -1773,7 +1785,7 @@ func TestSessionTeardownSerializesHeartbeatChecks(t *testing.T) {
 	// Let several Closing heartbeat ticks fire while RenewLease is still blocked:
 	// beatPending stays occupied so Closing ticks do not overlap with CheckLease.
 	time.Sleep(45 * time.Millisecond)
-	require.Equal(t, int32(0), auth.checkLeaseCnt.Load(), "Closing heartbeat ticks must not start concurrent CheckLease while RenewLease is still running")
+	require.Equal(t, checksAtBlock, auth.checkLeaseCnt.Load(), "Closing heartbeat ticks must not start concurrent CheckLease while RenewLease is still running")
 	require.Equal(t, int32(1), auth.maxBeatConcurrent.Load(), "heartbeat authority checks must stay serialized")
 
 	// Release RenewLease and finish clean shutdown: stale RenewLease must not
@@ -1939,7 +1951,7 @@ func TestSessionOutboxSerializationAndIndependentLifecycleProgress(t *testing.T)
 		wireCh := readWire(conn, dec)
 
 		send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
-		require.Eventually(t, func() bool { return auth.renewCnt.Load() >= 1 }, time.Second, 5*time.Millisecond)
+		awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 
 		// Block the outbox Authority.Check for infer#1, then enqueue another
 		// request and a host message into the outbox.
@@ -2002,6 +2014,7 @@ func TestSessionOutboxSerializationAndIndependentLifecycleProgress(t *testing.T)
 		wireCh := readWire(conn, dec)
 
 		send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
+		awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 		auth.blockRenew.Store(true)
 		<-auth.entered
 		renewsAtBlock := auth.renewCnt.Load()
@@ -2088,8 +2101,9 @@ func TestSessionOutboxSerializationAndIndependentLifecycleProgress(t *testing.T)
 
 		wireCh := readWire(conn, dec)
 		send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
+		awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 		shutdownClean(t, sess, conn, wireCh)
-		require.Equal(t, int32(1), auth.maxBeatConcurrent.Load())
+		require.LessOrEqual(t, auth.maxBeatConcurrent.Load(), int32(1))
 	})
 
 	t.Run("blocked_outbox_check_does_not_block_shutdown", func(t *testing.T) {
@@ -2255,7 +2269,7 @@ func TestSessionOutboxSerializationAndIndependentLifecycleProgress(t *testing.T)
 		wireCh := readWire(conn, dec)
 
 		send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
-		time.Sleep(15 * time.Millisecond)
+		awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 
 		shutDone := make(chan struct {
 			res SessionResult
@@ -2305,6 +2319,7 @@ func TestSessionOutboxSerializationAndIndependentLifecycleProgress(t *testing.T)
 		_ = readWire(conn, dec)
 
 		send(t, conn, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`)
+		awaitOpeningRenewal(t, &auth.renewCnt, &auth.activeBeat, &auth.maxBeatConcurrent)
 		auth.blockRenew.Store(true)
 		<-auth.entered
 
