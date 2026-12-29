@@ -1498,8 +1498,8 @@ func contextSpent(ctx context.Context) error {
 
 // revokeIfCreatorLeaves revokes a run whose creating request ends before the
 // handler has answered it: that client never learns the run's id, so nothing
-// could ever stream, answer or revoke it. The returned stop is deferred by the
-// handler and runs before the server ends the request itself.
+// could ever stream, answer or revoke it. The handler calls the returned stop
+// before it answers, and defers it for the paths that answer with an error.
 func revokeIfCreatorLeaves(r *http.Request, entry *runEntry) (stop func()) {
 	cancel := context.AfterFunc(r.Context(), entry.revoke)
 	return func() { cancel() }
@@ -1665,7 +1665,8 @@ func (s *Server) handleAttempts(w http.ResponseWriter, r *http.Request) {
 		writeAdmissionError(w, err)
 		return
 	}
-	defer revokeIfCreatorLeaves(r, entry)()
+	stopCreatorWatch := revokeIfCreatorLeaves(r, entry)
+	defer stopCreatorWatch()
 	prof, err := s.resolveProfile(runCtx, req.Profile, runtime, req.Input.Model, cfg)
 	if err != nil {
 		s.abandon(entry)
@@ -1714,6 +1715,9 @@ func (s *Server) handleAttempts(w http.ResponseWriter, r *http.Request) {
 		s.finish(entry, StreamEvent{AttemptResult: &res}, runErr, res.ModelCalls)
 	}()
 
+	// From here a failed write revokes the run. The watch must be over before the
+	// client can read the id: a client may hang up as soon as it has it.
+	stopCreatorWatch()
 	writeCreated(w, entry)
 }
 
@@ -1769,7 +1773,8 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		writeAdmissionError(w, err)
 		return
 	}
-	defer revokeIfCreatorLeaves(r, entry)()
+	stopCreatorWatch := revokeIfCreatorLeaves(r, entry)
+	defer stopCreatorWatch()
 	prof, err := s.resolveProfile(runCtx, req.Profile, runtime, req.Input.Model, cfg)
 	if err != nil {
 		s.abandon(entry)
@@ -1862,6 +1867,9 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		s.finish(entry, StreamEvent{SessionResult: &res}, runErr, res.ModelCalls)
 	}()
 
+	// From here a failed write revokes the run. The watch must be over before the
+	// client can read the id: a client may hang up as soon as it has it.
+	stopCreatorWatch()
 	writeCreated(w, entry)
 }
 

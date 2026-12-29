@@ -360,6 +360,7 @@ func TestProgramExecutorPropagatesCgroupKillAndCleanupFailure(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(fakeCGDir, "cgroup.events"), []byte("populated 1\n"), 0600))
 	require.NoError(t, os.WriteFile(filepath.Join(fakeCGDir, "memory.events"), []byte("oom_kill 0\n"), 0600))
 
+	execer.attachAtClone = attachFakeCgroup
 	execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 		return &ChildCgroup{
 			dir:         fakeCGDir,
@@ -815,6 +816,7 @@ func TestProgramExecutorFailsClosedWithoutVerifiedCgroup(t *testing.T) {
 	// If cgroup attachment (AddPID/verifyPID) fails, child is killed and ConfinementFailed is reported.
 	fakeCGDir := filepath.Join(t.TempDir(), "prog-attach-fail")
 	require.NoError(t, os.Mkdir(fakeCGDir, 0700))
+	execer.attachAtClone = attachFakeCgroup
 	execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 		return &ChildCgroup{
 			dir: fakeCGDir,
@@ -826,6 +828,7 @@ func TestProgramExecutorFailsClosedWithoutVerifiedCgroup(t *testing.T) {
 	outAttach := execer.Run(t.Context(), "import time\ntime.sleep(5)\n")
 	require.False(t, outAttach.OK)
 	require.True(t, outAttach.ConfinementFailed)
+	require.ErrorIs(t, outAttach.Err, ErrCgroupUnavailable)
 }
 
 // SECURITY.md, "Fail-closed code-mode confinement": code mode never runs under
@@ -1558,6 +1561,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1605,6 +1609,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1649,6 +1654,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1692,6 +1698,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1740,6 +1747,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir: fakeCGDir,
@@ -1821,6 +1829,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1856,6 +1865,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1893,6 +1903,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1929,6 +1940,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1964,6 +1976,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -2466,4 +2479,11 @@ func TestProgramLimitsUseTheAttemptLimitsAtEveryStage(t *testing.T) {
 	dir3 := filepath.Join(t.TempDir(), "prog")
 	require.NoError(t, os.Mkdir(dir3, 0700))
 	require.NoError(t, writeChildCgroupLimits(dir3, again))
+}
+
+// attachFakeCgroup stands in for attachCgroupAtClone where a test's child
+// cgroup is a plain directory: Linux refuses to clone a process into one. It
+// reports no attachment at clone, so the run still goes through AddPID.
+func attachFakeCgroup(*exec.Cmd, *ChildCgroup) (func(), bool, error) {
+	return func() {}, false, nil
 }

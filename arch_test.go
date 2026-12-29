@@ -313,8 +313,14 @@ func TestSharedArchDetectionHelper(t *testing.T) {
 	require.NoError(t, stalledErr, "detect_arch must time out stalled daemon and fall back: %s", string(stalledOut))
 	require.Equal(t, "amd64", strings.TrimSpace(string(stalledOut)))
 
-	// Without go on PATH, falls back to uname -m mapping.
+	// Without go on PATH, falls back to uname -m mapping. Some systems have go
+	// in /usr/bin, so PATH holds only the tools detect_arch itself needs.
 	unameDir := t.TempDir()
+	for _, tool := range []string{"timeout", "mktemp", "sleep", "cat", "rm"} {
+		if path, err := exec.LookPath(tool); err == nil {
+			require.NoError(t, os.Symlink(path, filepath.Join(unameDir, tool)))
+		}
+	}
 	require.NoError(t, os.WriteFile(filepath.Join(unameDir, "docker"), noDaemon, 0o700))
 	for rawMachine, wantArch := range map[string]string{
 		"x86_64":  "amd64",
@@ -322,7 +328,7 @@ func TestSharedArchDetectionHelper(t *testing.T) {
 		"arm64":   "arm64",
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(unameDir, "uname"), []byte("#!/bin/sh\necho "+rawMachine+"\n"), 0o700))
-		require.Equal(t, wantArch, runDetect([]string{"PATH=" + unameDir + ":/usr/bin:/bin"}))
+		require.Equal(t, wantArch, runDetect([]string{"PATH=" + unameDir}))
 	}
 }
 

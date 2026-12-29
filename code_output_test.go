@@ -1463,6 +1463,7 @@ func TestOutputLimitBreachCancelsAndTerminatesChildCgroup(t *testing.T) {
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
+		execer.attachAtClone = attachFakeCgroup
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:         fakeCGDir,

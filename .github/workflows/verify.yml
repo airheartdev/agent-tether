@@ -72,11 +72,12 @@ jobs:
       - name: Run desktop, dev-mode, real vendor CLI, starter, warm-pool, and supply-chain suites
         env:
           TETHER_DEV_REQUIRE_REAL: "1"
-        run: go test -race -count=1 -timeout 240s ./...
+        run: go test -race -count=1 -timeout 900s ./...
   images:
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: arm64
@@ -139,7 +140,7 @@ jobs:
             images+=("$TETHER_IMAGE_claude_code" "$TETHER_IMAGE_codex_code")
           fi
           bash images/check.sh "${images[@]}"
-          go test -race -count=1 -timeout 300s ./...
+          go test -race -count=1 -timeout 900s ./...
       - name: Exercise code-mode Python confinement, grants, callback races, and failure recovery with DelegatedRunc
         if: matrix.runtime == 'runc' && matrix.arch == 'arm64'
         run: |

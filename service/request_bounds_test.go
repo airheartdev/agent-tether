@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -309,6 +310,67 @@ func TestRunIsRevokedWhenItsCreatorLeavesUnanswered(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 		require.False(t, entry.auth.isRevoked())
+	}
+}
+
+// hangUpOnFlush is a client that ends its request the moment the response has
+// been sent, while the handler is still running.
+type hangUpOnFlush struct {
+	*httptest.ResponseRecorder
+	hangUp context.CancelFunc
+}
+
+func (w hangUpOnFlush) FlushError() error {
+	w.hangUp()
+	time.Sleep(50 * time.Millisecond) // time for a wrongly live watch to revoke
+	return nil
+}
+
+// C1: a client that hangs up as soon as it has read the run's id keeps its
+// run: it can stream, answer or revoke it over another connection.
+func TestRunSurvivesItsCreatorHangingUpAfterTheAnswer(t *testing.T) {
+	srv, err := New(Options{
+		AllowRunc:  true,
+		SocketPath: shortTempSocket(t, "hangup.sock"),
+		ProfileLoader: func(id string, runtime tether.AdmittedRuntime, model string, cfg tether.Config) (tether.Profile, error) {
+			p, err := tether.Builtin(id, runtime, model, cfg)
+			p.Starter = starterFunc(func(context.Context, tether.Isolation) (tether.Instance, error) {
+				inst := newMemPipeInstance("hangup")
+				go func() {
+					scan := bufio.NewScanner(inst.guestR)
+					if scan.Scan() {
+						_, _ = io.WriteString(inst.guestW, `{"kind":"turn_idle","last_message_id":0,"active":0,"status":"ready"}`+"\n")
+					}
+					for scan.Scan() {
+					}
+				}()
+				return inst, nil
+			})
+			return p, err
+		},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = srv.Close() })
+	run := `"profile":"claude","runtime":"runc","image":"sha256:` + strings.Repeat("a", 64) + `","timeout_ms":10000,"heartbeat_ms":500,"lease_ms":5000,"grace_ms":200,`
+	for kind, tc := range map[string]struct {
+		handle http.HandlerFunc
+		body   string
+	}{
+		"attempt": {srv.handleAttempts, `{` + run + `"input":{"instructions":"Help.","parts":["Go"],"model":"claude-sonnet-4-6","max_tokens":1024,"max_turns":2}}`},
+		"session": {srv.handleSessions, `{` + run + `"input":{"instructions":"Help.","model":"claude-sonnet-4-6","allowed_models":["claude-sonnet-4-6"],"max_tokens":1024}}`},
+	} {
+		ctx, hangUp := context.WithCancel(t.Context())
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/"+kind+"s", strings.NewReader(tc.body)).WithContext(ctx)
+		tc.handle(hangUpOnFlush{rec, hangUp}, req)
+		require.Equal(t, http.StatusCreated, rec.Code, "%s: %s", kind, rec.Body.String())
+		var created CreateResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
+		srv.mu.Lock()
+		entry := srv.runs[created.ID]
+		srv.mu.Unlock()
+		require.NotNil(t, entry, kind)
+		require.False(t, entry.auth.isRevoked(), kind)
 	}
 }
 
