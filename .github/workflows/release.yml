@@ -1,0 +1,140 @@
+name: Release Supply Chain Artifacts
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+# Publishes the static runner only. The images hold vendor CLIs whose terms do
+# not allow redistribution, so users build them (docs/vendor-terms.md).
+jobs:
+  build-and-attest:
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      GOTOOLCHAIN: local
+      GO_VERSION: "1.26.12"
+      SYFT_IMAGE: "ghcr.io/anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03"
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: false
+      - name: Classify ref and enforce release-tag signing policy
+        id: ref-check
+        run: |
+          source scripts/common.sh
+          release_ref_ere="^refs/tags/${SEMVER_TAG_ERE}$"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF" =~ $release_ref_ere ]]; then
+            release_tag="${GITHUB_REF#refs/tags/}"
+            echo "is_release_tag=true" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${release_tag}" >> "$GITHUB_OUTPUT"
+          else
+            if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+              printf "Refusing to sign non-semver tag push '%s'.\n" "$GITHUB_REF" >&2
+              exit 1
+            fi
+            echo "is_release_tag=false" >> "$GITHUB_OUTPUT"
+            echo "release_tag=" >> "$GITHUB_OUTPUT"
+          fi
+      # verify.yml starts real boxes under the pinned gVisor on both architectures.
+      # Its scheduled runs only fuzz, so they do not count.
+      - name: Require a green verify.yml run on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+          if [[ ! "$passed" =~ ^[1-9][0-9]*$ ]]; then
+            echo "No successful verify.yml run on $GITHUB_SHA. Wait for it to pass, then re-run this workflow run." >&2
+            exit 1
+          fi
+      - name: Build runner binary
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p dist
+          GO_VER=$(go env GOVERSION)
+          if [[ "$GO_VER" != "go${GO_VERSION}" ]]; then
+            echo "Pinned Go toolchain mismatch: got $GO_VER, want go${GO_VERSION}" >&2
+            exit 1
+          fi
+          RUNNER="dist/agent-tether-runner-linux-${ARCH}"
+          bash scripts/build-runner.sh "$ARCH" "$RUNNER"
+      - name: Verify reproducibility of runner binary
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          bash scripts/verify-reproducibility.sh \
+            --arch "${ARCH}" \
+            --runner "dist/agent-tether-runner-linux-${ARCH}"
+      - name: Generate SPDX JSON SBOM with Syft
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e SYFT_CHECK_FOR_APP_UPDATE=false \
+            -v "${PWD}:/work" \
+            -w /work \
+            "${SYFT_IMAGE}" \
+            scan "file:dist/agent-tether-runner-linux-${ARCH}" \
+            -o "spdx-json@2.3=dist/agent-tether-runner-linux-${ARCH}.spdx.json"
+          cat LICENSE NOTICE THIRD_PARTY_LICENSES > "dist/LICENSES-linux-${ARCH}.txt"
+          (cd dist && sha256sum \
+            "agent-tether-runner-linux-${ARCH}" \
+            "agent-tether-runner-linux-${ARCH}.spdx.json" \
+            "LICENSES-linux-${ARCH}.txt" \
+            > "SHA256SUMS-linux-${ARCH}.txt")
+      - name: Attest SLSA build provenance for runner binary
+        if: startsWith(github.ref, 'refs/tags/v') && steps.ref-check.outputs.is_release_tag == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/agent-tether-runner-linux-${{ matrix.arch }}
+      - name: Attest SPDX SBOM for runner binary
+        if: startsWith(github.ref, 'refs/tags/v') && steps.ref-check.outputs.is_release_tag == 'true'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/agent-tether-runner-linux-${{ matrix.arch }}
+          sbom-path: dist/agent-tether-runner-linux-${{ matrix.arch }}.spdx.json
+      - name: Self-verify runner binary attestations
+        if: startsWith(github.ref, 'refs/tags/v') && steps.ref-check.outputs.is_release_tag == 'true'
+        env:
+          ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.ref-check.outputs.release_tag }}
+        run: |
+          bash scripts/verify-release.sh \
+            --repo "${GITHUB_REPOSITORY}" \
+            --release-tag "${RELEASE_TAG}" \
+            --binary "dist/agent-tether-runner-linux-${ARCH}"
+      - name: Upload runner binary, SBOM and checksums
+        if: startsWith(github.ref, 'refs/tags/v') && steps.ref-check.outputs.is_release_tag == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-tether-release-linux-${{ matrix.arch }}
+          path: |
+            dist/agent-tether-runner-linux-${{ matrix.arch }}
+            dist/agent-tether-runner-linux-${{ matrix.arch }}.spdx.json
+            dist/LICENSES-linux-${{ matrix.arch }}.txt
+            dist/SHA256SUMS-linux-${{ matrix.arch }}.txt
+          if-no-files-found: error
+          retention-days: 90

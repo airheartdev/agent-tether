@@ -1,0 +1,4 @@
+go test fuzz v1
+string("/v1/responses")
+string("none")
+[]byte("{\"stream\":true,\"input\":[{},{},{}]}")

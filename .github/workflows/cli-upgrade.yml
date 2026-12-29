@@ -1,0 +1,129 @@
+name: Upgrade CLI Profile
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Profile to upgrade
+        required: true
+        type: choice
+        options:
+          - claude
+          - codex
+      version:
+        description: Target vendor CLI version (for example 2.1.347 or 0.155.0)
+        required: true
+        type: string
+      archive_url:
+        description: Optional credential-free HTTPS override for the vendor archive URL
+        required: false
+        type: string
+      archive_sha512:
+        description: Required expected base64 SHA-512 checksum for the vendor arm64 archive
+        required: true
+        type: string
+      archive_url_amd64:
+        description: Optional credential-free HTTPS override for the vendor amd64 archive URL
+        required: false
+        type: string
+      archive_sha512_amd64:
+        description: Required expected base64 SHA-512 checksum for the vendor amd64 archive
+        required: true
+        type: string
+      archive_sha512_desktop:
+        description: Required expected base64 SHA-512 checksums for the vendor desktop archives, as PLATFORM=DIGEST separated by spaces (darwin-arm64=...)
+        required: true
+        type: string
+      runtime:
+        description: Container runtime used for recording and conformance
+        required: true
+        default: runc
+        type: choice
+        options:
+          - runc
+          - runsc
+      model:
+        description: Optional model label to record in the fixture
+        required: false
+        type: string
+      model_neutral:
+        description: Opt into neutral model launch instead of preserving a policy's pinned model flag
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.18.0"
+      - name: Install the TypeScript compiler that make test runs
+        run: npm --prefix clients/typescript ci --ignore-scripts
+      - name: Install gVisor when requested
+        if: inputs.runtime == 'runsc'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url="https://storage.googleapis.com/gvisor/releases/release/20261214.0/aarch64"
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$url/gvisor.tar.zstd" -o gvisor.tar.zstd &&
+            echo "f0432ea1927fa0a5bddb76678280c3d442cd52df64d22d6f5d5c19ba7945ac9d94e79d3047c349949e1e9d5bbf445006f0e7706cde395f3998b37e6d483becf3  gvisor.tar.zstd" | sha512sum --check &&
+            sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin &&
+            sudo runsc install -- --oci-seccomp &&
+            sudo systemctl restart docker
+      - name: Run CLI upgrade pipeline (pin, build, record, conformance)
+        env:
+          UPGRADE_PROFILE: ${{ inputs.profile }}
+          UPGRADE_VERSION: ${{ inputs.version }}
+          UPGRADE_ARCHIVE_URL: ${{ inputs.archive_url }}
+          UPGRADE_ARCHIVE_SHA512: ${{ inputs.archive_sha512 }}
+          UPGRADE_ARCHIVE_URL_AMD64: ${{ inputs.archive_url_amd64 }}
+          UPGRADE_ARCHIVE_SHA512_AMD64: ${{ inputs.archive_sha512_amd64 }}
+          UPGRADE_ARCHIVE_SHA512_DESKTOP: ${{ inputs.archive_sha512_desktop }}
+          UPGRADE_RUNTIME: ${{ inputs.runtime }}
+          UPGRADE_MODEL: ${{ inputs.model }}
+          UPGRADE_MODEL_NEUTRAL: ${{ inputs.model_neutral }}
+        run: |
+          args=(--profile "$UPGRADE_PROFILE" --version "$UPGRADE_VERSION" --archive-sha512 "$UPGRADE_ARCHIVE_SHA512" --archive-sha512-amd64 "$UPGRADE_ARCHIVE_SHA512_AMD64" --runtime "$UPGRADE_RUNTIME")
+          read -ra desktop_pins <<<"$UPGRADE_ARCHIVE_SHA512_DESKTOP"
+          for pin in "${desktop_pins[@]}"; do
+            args+=(--desktop-sha512 "$pin")
+          done
+          if [[ -n "$UPGRADE_ARCHIVE_URL" ]]; then
+            args+=(--archive-url "$UPGRADE_ARCHIVE_URL")
+          fi
+          if [[ -n "$UPGRADE_ARCHIVE_URL_AMD64" ]]; then
+            args+=(--archive-url-amd64 "$UPGRADE_ARCHIVE_URL_AMD64")
+          fi
+          if [[ -n "$UPGRADE_MODEL" ]]; then
+            args+=(--model "$UPGRADE_MODEL")
+          fi
+          if [[ "$UPGRADE_MODEL_NEUTRAL" == "true" ]]; then
+            args+=(--model-neutral)
+          fi
+          bash scripts/upgrade-cli.sh "${args[@]}"
+      - name: Open reviewable pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPGRADE_PROFILE: ${{ inputs.profile }}
+          UPGRADE_VERSION: ${{ inputs.version }}
+          UPGRADE_RUNTIME: ${{ inputs.runtime }}
+        run: |
+          branch="upgrade/${UPGRADE_PROFILE}-${UPGRADE_VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add "profiles/${UPGRADE_PROFILE}.json" "profiles/${UPGRADE_PROFILE}-code.json" "images/sources.json" "profiles/fixtures/${UPGRADE_PROFILE}-${UPGRADE_VERSION}.json"
+          git commit -m "Upgrade ${UPGRADE_PROFILE} profile to ${UPGRADE_VERSION}."
+          git push -u origin "$branch"
+          gh pr create \
+            --title "Upgrade ${UPGRADE_PROFILE} profile to ${UPGRADE_VERSION}" \
+            --body "Automated CLI upgrade run (runtime: \`${UPGRADE_RUNTIME}\`). Review the updated binary digest, archive SHA-512, and recorded fixture diff before merging and bumping the release version."

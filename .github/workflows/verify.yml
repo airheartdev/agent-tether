@@ -1,53 +1,173 @@
 name: Verify AgentTether
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      fuzz_time:
+        description: "Per-target native Go fuzzing duration (for example 10s or 60s)"
+        required: false
+        default: "60s"
+        type: string
 permissions:
   contents: read
 jobs:
   host:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.18.0"
+      - name: Install the TypeScript compiler that make test runs
+        run: npm --prefix clients/typescript ci --ignore-scripts
       - run: make test
-      - name: Check the attempt state machine and its mutations
-        run: |
-          export JAVA="$(command -v java)"
-          export TLA_JAR="$RUNNER_TEMP/tla2tools.jar"
-          curl --fail --location --retry 2 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$TLA_JAR"
-          bash model/run.sh
-  images:
-    runs-on: ubuntu-24.04-arm
-    strategy:
-      matrix:
-        runtime: [runc, runsc]
+  model:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - name: Check the attempt and session state machines and their mutations
+        run: |
+          set -euo pipefail
+          JAVA=$(command -v java)
+          test -n "$JAVA"
+          TLA_VERSION="1.7.4"
+          TLA_SHA256="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+          TLA_JAR="$RUNNER_TEMP/tla2tools-${TLA_VERSION}.jar"
+          export JAVA TLA_JAR
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "https://github.com/tlaplus/tlaplus/releases/download/v${TLA_VERSION}/tla2tools.jar" -o "$TLA_JAR" &&
+            echo "${TLA_SHA256}  ${TLA_JAR}" | sha256sum --check &&
+            bash model/run.sh
+  desktop:
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin-arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Provision pinned native vendor CLIs for real insecure-dev attempts
+        shell: bash
+        # The pins live in images/sources.json, where the CLI upgrade pipeline
+        # updates them: its token may not change workflow files.
+        run: bash scripts/install-desktop-clis.sh "${{ matrix.platform }}" "$RUNNER_TEMP/dev-clis" >> "$GITHUB_ENV"
+      - name: Run desktop, dev-mode, real vendor CLI, starter, warm-pool, and supply-chain suites
+        env:
+          TETHER_DEV_REQUIRE_REAL: "1"
+        run: go test -race -count=1 -timeout 240s ./...
+  images:
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            gvisor_arch: aarch64
+            gvisor_sha512: f0432ea1927fa0a5bddb76678280c3d442cd52df64d22d6f5d5c19ba7945ac9d94e79d3047c349949e1e9d5bbf445006f0e7706cde395f3998b37e6d483becf3
+            runner: ubuntu-24.04-arm
+            runtime: runc
+          - arch: arm64
+            gvisor_arch: aarch64
+            gvisor_sha512: f0432ea1927fa0a5bddb76678280c3d442cd52df64d22d6f5d5c19ba7945ac9d94e79d3047c349949e1e9d5bbf445006f0e7706cde395f3998b37e6d483becf3
+            runner: ubuntu-24.04-arm
+            runtime: runsc
+          - arch: amd64
+            gvisor_arch: x86_64
+            gvisor_sha512: 0017f87e94d855d103158a2d506933ba9ea047010d3edeaba5c8e93a6813a18c5fdb0e9e6c98b9605d8e8377244a121a9937eb0aec4154b4fa6d3c3bef6c51fb
+            runner: ubuntu-24.04
+            runtime: runc
+          - arch: amd64
+            gvisor_arch: x86_64
+            gvisor_sha512: 0017f87e94d855d103158a2d506933ba9ea047010d3edeaba5c8e93a6813a18c5fdb0e9e6c98b9605d8e8377244a121a9937eb0aec4154b4fa6d3c3bef6c51fb
+            runner: ubuntu-24.04
+            runtime: runsc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Install gVisor in the disposable build environment
         if: matrix.runtime == 'runsc'
         run: |
+          set -euo pipefail
           cd "$RUNNER_TEMP"
-          url=https://storage.googleapis.com/gvisor/releases/release/20261214.0/aarch64
-          curl -fsSL --retry 2 "$url/gvisor.tar.zstd" -o gvisor.tar.zstd
-          echo "f0432ea1927fa0a5bddb76678280c3d442cd52df64d22d6f5d5c19ba7945ac9d94e79d3047c349949e1e9d5bbf445006f0e7706cde395f3998b37e6d483becf3  gvisor.tar.zstd" | sha512sum --check
-          sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin
-          sudo runsc install -- --oci-seccomp
-          sudo systemctl restart docker
-      - name: Exercise both CLI profiles with local callbacks
+          url="https://storage.googleapis.com/gvisor/releases/release/20261214.0/${{ matrix.gvisor_arch }}"
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$url/gvisor.tar.zstd" -o gvisor.tar.zstd &&
+            echo "${{ matrix.gvisor_sha512 }}  gvisor.tar.zstd" | sha512sum --check &&
+            sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin &&
+            sudo runsc install -- --oci-seccomp &&
+            sudo systemctl restart docker
+      - name: Exercise Docker CLI and WarmPool conformance with real images
         env:
           TETHER_RUNTIME: ${{ matrix.runtime }}
         run: |
-          TETHER_IMAGE_claude=$(make image PROFILE=claude)
-          TETHER_IMAGE_codex=$(make image PROFILE=codex)
+          set -euo pipefail
+          TETHER_IMAGE_claude=$(env -u OCI_PUSH_REF -u OCI_PUSH_BY_DIGEST -u OCI_OUT -u OCI_METADATA_FILE make image PROFILE=claude ARCH=${{ matrix.arch }})
+          TETHER_IMAGE_codex=$(env -u OCI_PUSH_REF -u OCI_PUSH_BY_DIGEST -u OCI_OUT -u OCI_METADATA_FILE make image PROFILE=codex ARCH=${{ matrix.arch }})
+          test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex"
           export TETHER_IMAGE_claude TETHER_IMAGE_codex
           export TETHER_TEST_IMAGE="$TETHER_IMAGE_claude"
-          bash images/check.sh "$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex"
-          go test -race -count=1 -timeout 180s ./...
+          images=("$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex")
+          # Code mode supports linux/arm64 only.
+          if [[ "${{ matrix.arch }}" == arm64 ]]; then
+            TETHER_IMAGE_claude_code=$(env -u OCI_PUSH_REF -u OCI_PUSH_BY_DIGEST -u OCI_OUT -u OCI_METADATA_FILE make image PROFILE=claude-code ARCH=arm64)
+            TETHER_IMAGE_codex_code=$(env -u OCI_PUSH_REF -u OCI_PUSH_BY_DIGEST -u OCI_OUT -u OCI_METADATA_FILE make image PROFILE=codex-code ARCH=arm64)
+            test -n "$TETHER_IMAGE_claude_code" && test -n "$TETHER_IMAGE_codex_code"
+            export TETHER_IMAGE_claude_code TETHER_IMAGE_codex_code
+            echo "TETHER_IMAGE_claude_code=$TETHER_IMAGE_claude_code" >> "$GITHUB_ENV"
+            echo "TETHER_IMAGE_codex_code=$TETHER_IMAGE_codex_code" >> "$GITHUB_ENV"
+            images+=("$TETHER_IMAGE_claude_code" "$TETHER_IMAGE_codex_code")
+          fi
+          bash images/check.sh "${images[@]}"
+          go test -race -count=1 -timeout 300s ./...
+      - name: Exercise code-mode Python confinement, grants, callback races, and failure recovery with DelegatedRunc
+        if: matrix.runtime == 'runc' && matrix.arch == 'arm64'
+        run: |
+          sudo -E env PATH="$PATH" TETHER_RUNTIME=runc TETHER_IMAGE_claude_code="$TETHER_IMAGE_claude_code" TETHER_IMAGE_codex_code="$TETHER_IMAGE_codex_code" \
+            go test -race -count=1 -timeout 300s -v -run 'TestCodeModeContainerPythonConfinementAndOOMRecovery|TestCodeModeContainerPythonFailureRecoveryModes|TestCodeModeContainerProgramGrantsAndCallbackRaces|TestCodeModeContainerMinimumProgramMaxPIDs' .
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run bounded native fuzzing for every target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FUZZ_TIME: ${{ inputs.fuzz_time }}
+        run: |
+          if [[ -n "$INPUT_FUZZ_TIME" ]]; then
+            FUZZ_TIME="$INPUT_FUZZ_TIME"
+          elif [[ "$EVENT_NAME" == "schedule" ]]; then
+            FUZZ_TIME="60s"
+          else
+            FUZZ_TIME="10s"
+          fi
+          export FUZZ_TIME
+          # Discovers every Fuzz* target, including the wire codec encoders
+          # (FuzzWireCodecClaudeEncode, FuzzWireCodecCodexEncode).
+          bash scripts/fuzz.sh

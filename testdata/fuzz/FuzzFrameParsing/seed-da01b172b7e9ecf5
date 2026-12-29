@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"exited\",\"reason\":\"cli_exit\",\"evidence\":{\"code\":0,\"sent\":false},\"late\":0}")

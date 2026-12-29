@@ -1,16 +1,18 @@
-# Build output
-/bin/
-/dist/
+# Temporary build, test, and release outputs
+.superpowers/
+node_modules/
+dist/
 *.test
 *.out
+*.oci.tar
+*.bundle
+states/
 
-# Local secrets and environment
+# Local secrets and editor files
 .env
 .env.*
 *.pem
 *.key
-
-# Editors and OS
 .DS_Store
 .idea/
 .vscode/

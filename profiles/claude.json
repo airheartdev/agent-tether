@@ -1,7 +1,18 @@
 {
  "id":"claude","version":"2.1.346","sha256":"da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb",
+ "sha256_by_arch":{"arm64":"da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb","amd64":"b76dfbed1b73751a5485bb8d44ea15325854909ac82010a77143b6210c220d06"},
  "executable":"/opt/claude","path":"/v1/messages","query":"beta=true","credential":"X-Api-Key","value":"placeholder",
  "args":["-p","--verbose","--input-format","stream-json","--output-format","stream-json","--tools","","--strict-mcp-config","--mcp-config","{\"mcpServers\":{\"tools\":{\"command\":\"/agent-tether-runner\"}}}","--setting-sources","","--no-session-persistence","--permission-mode","dontAsk","--prompt-suggestions","false"],
  "env":["CLAUDE_CODE_TMPDIR=/tmp/cli","CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1","API_TIMEOUT_MS=600000","MAX_THINKING_TOKENS=0","CLAUDE_CODE_MAX_RETRIES=0","CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1","ANTHROPIC_API_KEY=placeholder","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1","CLAUDE_CODE_DISABLE_AUTO_MEMORY=1","DISABLE_AUTOUPDATER=1","DISABLE_TELEMETRY=1","DISABLE_AUTO_COMPACT=1","ENABLE_TOOL_SEARCH=false"],
- "disabled":[],"discard":[],"prefix":"mcp__tools__"
+ "disabled":[],"discard":[],"prefix":"mcp__tools__",
+ "session":{
+  "token_count_path":"/v1/messages/count_tokens",
+  "token_count_query":"beta=true",
+  "native_args":["-p","--verbose","--input-format","stream-json","--output-format","stream-json","--disallowedTools","WebSearch","WebFetch","--strict-mcp-config","--mcp-config","{\"mcpServers\":{\"tools\":{\"command\":\"/agent-tether-runner\"}}}","--setting-sources","","--no-session-persistence","--permission-mode","bypassPermissions","--prompt-suggestions","false"],
+  "native_env":["PATH=/usr/bin:/bin","CLAUDE_CODE_TMPDIR=/tmp/cli","API_TIMEOUT_MS=600000","CLAUDE_CODE_MAX_RETRIES=0","CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1","ANTHROPIC_API_KEY=placeholder","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1","DISABLE_AUTOUPDATER=1","DISABLE_TELEMETRY=1"],
+  "native_disabled":["WebSearch","WebFetch"],
+  "server_tools":["web_search","web_fetch","code_execution","WebSearch","WebFetch"],
+  "native_rx_paths":["/bin/sh","/usr/bin"],
+  "wrappers":["<system-reminder>"]
+ }
 }

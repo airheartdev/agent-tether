@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"io.containerd.runc.v2\":{\"path\":\"runc\",\"status\":{\"org.opencontainers.runtime-spec.features\":\"{}\"}},\"runc\":{\"path\":\"runc\"}}")

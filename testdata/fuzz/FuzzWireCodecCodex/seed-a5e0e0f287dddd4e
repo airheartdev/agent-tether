@@ -1,0 +1,4 @@
+go test fuzz v1
+string("/v1/responses")
+string("none")
+[]byte("{\"stream\":true,\"model\":\"gpt-4.1\",\"store\":false}")

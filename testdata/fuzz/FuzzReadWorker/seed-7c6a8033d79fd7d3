@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n{\"kind\":\"tool\",\"id\":1,\"name\":\"n\",\"body\":{}}\n")

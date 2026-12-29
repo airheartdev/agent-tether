@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"start\",\"protocol\":1,\"profile\":\"claude\",\"policy\":\"sha256:00\",\"runtime\":\"runsc\",\"memory\":1073741824,\"input\":{\"instructions\":\"i\",\"parts\":[\"p\"],\"model\":\"m\",\"max_tokens\":1,\"max_turns\":1,\"tools\":null},\"lease_ms\":1000,\"deadline_ms\":null}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"runc\":{\"path\":\"runc\"},\"runsc\":{\"path\":\"/usr/local/bin/runsc\",\"runtimeArgs\":[\"--oci-seccomp\"]}}")

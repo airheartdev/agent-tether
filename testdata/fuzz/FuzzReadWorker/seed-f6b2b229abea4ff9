@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"egress\",\"count\":5}\n{\"kind\":\"egress\",\"count\":18446744073709551615}\n{\"kind\":\"stopped\"}\n")

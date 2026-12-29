@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("other die 0\ntether-fuzz die 1 extra\n")

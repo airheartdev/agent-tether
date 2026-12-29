@@ -1,0 +1,53 @@
+"""Official Python client for the AgentTether C1 Unix-socket HTTP+JSON service."""
+
+from .client import AttemptHandle, Client, SessionHandle
+from .errors import TetherError
+from .types import (
+    Answer,
+    AttemptInput,
+    AttemptResult,
+    Attribution,
+    Call,
+    CallbackError,
+    CallUsage,
+    Definition,
+    IdleEvent,
+    Limits,
+    SeedMessage,
+    SeedToolCall,
+    SeedToolResult,
+    SessionInput,
+    SessionModelRequest,
+    SessionModelResponse,
+    SessionResult,
+    ToolResult,
+    Usage,
+    UsageTotals,
+)
+
+__all__ = [
+    "Answer",
+    "AttemptHandle",
+    "AttemptInput",
+    "AttemptResult",
+    "Attribution",
+    "Call",
+    "CallbackError",
+    "CallUsage",
+    "Client",
+    "Definition",
+    "IdleEvent",
+    "Limits",
+    "SeedMessage",
+    "SeedToolCall",
+    "SeedToolResult",
+    "SessionHandle",
+    "SessionInput",
+    "SessionModelRequest",
+    "SessionModelResponse",
+    "SessionResult",
+    "TetherError",
+    "ToolResult",
+    "Usage",
+    "UsageTotals",
+]

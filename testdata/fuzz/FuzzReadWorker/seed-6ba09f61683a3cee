@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"infer\",\"id\":1,\"route\":\"r\",\"query\":\"q\",\"body\":{}}\r\n{\"kind\":\"tool\",\"id\":2,\"name\":\"n\",\"body\":{}}\nnot-json\n{\"kind\":\"stopped\"}\n")

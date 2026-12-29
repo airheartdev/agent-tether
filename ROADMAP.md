@@ -1,6 +1,6 @@
 # AgentTether roadmap
 
-> **Status:** draft, shaping. Baseline: v0.1.0-rc.3. This roadmap orders the feature requests received for AgentTether and records the owner's rulings on them. It names no adopter, and every feature stays generic. Order is priority, not a schedule.
+> **Status:** draft, shaping. Baseline: v0.1.0-rc.4. This roadmap orders the feature requests received for AgentTether and records the owner's rulings on them. It names no adopter, and every feature stays generic. Order is priority, not a schedule.
 
 ## What changes in direction
 
@@ -16,7 +16,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 |---|---|---|
 | G1 | The host makes all provider calls; the box holds a placeholder credential. | Unchanged. |
 | G2 | Every request is checked against the host's own conversation. | The agent manages its own context, including compaction. The host checks each request's route, model and limits but not its history. |
-| G3 | A tool runs only if it matches the single outstanding model call. | A tool runs only if it matches a call in a model response the host returned, and at most once per call ID; a replayed call is refused. |
+| G3 | A tool runs only if it matches the single outstanding model call. | A tool runs only if it matches a call in a model response the host returned. |
 | G4 | One request is outstanding at a time. | Several requests may be in flight (the main agent and its subagents), and the host may send messages into the session at any time. |
 | G5 | Authority is revocable; a lease lasts at most 5 minutes. | Authority stays revocable; the lease is renewed through the Authority up to an operator-set ceiling (D7). |
 | G6 | A question stop ends the attempt. | Questions are host tools and do not end the session. |
@@ -27,35 +27,34 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 ### 1. Session mode (new)
 
 - **S1 Long-lived session.** The box runs for as long as the host keeps it, with lease renewal (D7), and accepts host messages while it runs.
-- **S2 Reattach.** A replacement host process reattaches to a running box after a restart or deploy.
+- **S2 Reattach.** A replacement host process reattaches to a running box after a restart or deploy. Opt-in: a host may drain instead (for example, one that drains its old workers on deploy).
 - **S3 Concurrent requests.** Several model requests may be in flight; the host attributes each to the agent or subagent that sent it.
+- **S5 Pause, resume and terminate (owner ruling 2026-12-21; replaces cancel).** Stop is a host-only pause and terminate is clean `shutdown`. `Pause()` stops dispatching while already-dispatched model and tool callbacks run to completion with their replies held and new `infer`/`tool` requests and `SendMessage` messages queue in arrival order; `Resume()` writes held replies, dispatches queued requests and delivers queued messages in order; every reply, request dispatch, message and `OnIdle` notification waits in one arrival-ordered owner outbox behind one pause gate; each request id has one terminal state (`active -> replied | errored`, first terminal event wins); heartbeats, deadlines and runner frames keep being serviced while paused; a pause longer than the configurable maximum (default 30 minutes) ends cleanly with `shutdown`; each profile's CLI request timeout is configured above the maximum pause; and the runner has no `cancel`/`cancelled` frames or interrupt code.
 - **S4 Native CLI features.** The CLI's own context management and built-in tools are allowed as an opt-in. Built-in tools that need the network stay off.
-- **S5 Session caps.** Per-session ceilings on spend, model calls and concurrent requests, so one runaway session cannot spend without limit. This is the per-session part of D5.
-- **S6 Session model.** A new TLA+ model of the session state machine, covering long-lived sessions, host messages, concurrent requests, reattach and caps, with its configs passing in `model/run.sh`.
-- **F5 vendor terms first.** Before S4 ships, document what each vendor CLI's terms allow when it runs as a product's engine with the host's API key. The rest of F5 stays in group 5.
 
 ### 2. Core plumbing
 
-- **B1** Prior conversation as input, as an opt-in. It seeds a new session with a saved chat after the box is lost (a crash, or a redeploy that kills the box). In session mode the host does not check history, so B1 only seeds the session.
-- **D5** Concurrency limits and quotas per metadata key (C2), for example per customer. The per-session part is S5.
-- **C4 text deltas** A minimal stream of the model's text as it is written, so chat products can show it live. The full event stream stays deferred.
+- **Command revoke.** The `agent-tether` command treats SIGTERM as a revoke, with the usual terminal evidence.
+- **B1** Prior conversation as input, as a structured seed (messages, tool calls, tool results) whole or cut at any message; seeded tool calls never run again.
+- **C1** Service mode with the Python client first, moved up from group 5; no interim stdio mode.
+
 - **D7** Longer bounded jobs through lease renewal (the base for S1).
 - **D2** Configurable limits under hard ceilings.
 - **B3** Structured tool results, with errors returned to the model.
 - **B4** Several tool calls per turn, allowed to run concurrently in session mode.
 - **C2** Attempt metadata.
-- **C5** Usage accounting.
+- **C5** Usage accounting, including cache-read and cache-write tokens per call and totals in the terminal frame.
 - **C6** Per-call audit hook.
 - **A4** Model-neutral checking.
-- **D1** linux/amd64.
+- **D1** linux/amd64, early, with per-architecture policy digests.
 
 ### 3. Profiles, features and production runtime
 
 - **A1** Open profile registry.
 - **A2** Codecs as a plug-in seam.
 - **B5** Thinking blocks.
-- **D6** Developer mode on macOS and Windows.
-- **F4** Fuzzing, outside review and gVisor in production.
+- **D6** Developer mode on macOS. Native Windows is unsupported for now.
+- **F4** Fuzzing, outside review and gVisor in production. Owner ruling: production defaults to `runsc` (gVisor) across every entry point (CLI, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation); omitted runtimes resolve to `runsc`, and launching under host-kernel `runc` requires an explicit opt-out (`-allow-runc`, `RuntimePolicy.AllowRunc`), decided once by runtime admission.
 
 ### 4. Code mode
 
@@ -63,14 +62,20 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 
 ### 5. Service mode and release
 
-- **C1** Service mode, as HTTP+JSON over a Unix socket, with Python and TypeScript clients.
+- **C1** Service mode, as HTTP+JSON over a Unix socket: TypeScript client (Python moved to group 2).
 - **C7** Stable error codes, built with C1. Go hosts already get typed errors and `NotSent`.
 - **F1** Freeze protocol v1, after code mode lands.
-- **F2, F3, F5** Supply chain, OpenTelemetry and the threat model. F5's vendor-terms guidance moves ahead of S4 (group 1).
+- **F3** OpenTelemetry with a content-free guarantee: no prompt, model text, tool data or error text in any span or log; spans join a host `traceparent`.
+- **F2, F5** Supply chain, OpenTelemetry, vendor-terms guidance and threat model.
 
 ## Not ruled on yet
 
-A3, A5, B7, D3 and D4. Until ruled on, they can be picked up at any time.
+A3, A5, B1, B7, D3, D4 and D5. Until ruled on, they can be picked up at any time.
+
+## Owner rulings (security)
+
+- **Code mode relay token.** Approved: a random token per attempt authenticates the loopback relay between the user's program and the runner. It is kept only in memory and in a read-only file for that attempt, and is never stored or rotated.
+- **Codec trust boundary.** Stream framing from the vendor API over TLS is trusted, because the model cannot forge it. The codec enforces only that tools are authorized from a turn that completed successfully.
 
 ## Rejected
 
@@ -80,7 +85,8 @@ A3, A5, B7, D3 and D4. Until ruled on, they can be picked up at any time.
 
 ## Deferred
 
-- **C4 full event stream.** Tool, model-call, question and exit events beyond text deltas. Not now; revisit after the core plumbing.
+- **D3 Starters beyond the Docker CLI.** Deferred entirely by the owner (Docker Engine API, containerd/nerdctl and Kubernetes).
+- **C4 Streaming events.** Not now; revisit after the core plumbing.
 
 ## Answers to the open questions
 
@@ -88,3 +94,4 @@ A3, A5, B7, D3 and D4. Until ruled on, they can be picked up at any time.
 2. Service mode uses HTTP+JSON over a Unix socket.
 3. The code runtime starts with Python only.
 4. Protocol v1 is frozen after code mode lands.
+5. Production defaults to gVisor (`runsc`) across every production entry point (`agent-tether`, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation); omitted runtimes resolve to `runsc`, and using host-kernel `runc` requires an explicit opt-out.

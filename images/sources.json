@@ -1,0 +1,46 @@
+{
+  "claude": {
+    "version": "2.1.346",
+    "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.346.tgz",
+    "sha512": "iQs5/P0ZcPgI3pkT8wN3m1eQFGrIO9YotOAGJic7Zsx5YNJzMxi2oBroNsj1SJgcY7f2nyQeDj5T/qaYw+lYcA==",
+    "member": "package/claude",
+    "target": "claude"
+  },
+  "codex": {
+    "version": "0.154.0",
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.154.0-linux-arm64.tgz",
+    "sha512": "KmTCB6ST484zeYlPpKP/K5P/gRaYmt6TihVD+zotoe6O9q0JSBP+FYvCz4A/zZXR7xDOHURTSjHp0sD8wWS0YQ==",
+    "member": "package/vendor/aarch64-unknown-linux-musl/bin/codex",
+    "target": "codex"
+  },
+  "claude@amd64": {
+    "version": "2.1.346",
+    "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.346.tgz",
+    "sha512": "Q6rFxBhRL4snF1iEsAVkDXGYQbSEDjgkbDmmtCBhFHYt1N3v0k7AB0R6MZFbqkUBvRclX5RD9lDNfYMqrPrM8w==",
+    "member": "package/claude",
+    "target": "claude"
+  },
+  "codex@amd64": {
+    "version": "0.154.0",
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.154.0-linux-x64.tgz",
+    "sha512": "a4FI3A8sGtwGrOqltrPbrS2hajrHQG591EwmRfiRoLMb10VxdBtUGW4gu6IJVYENiYGA7k3P4jlRHEoCZU/s9Q==",
+    "member": "package/vendor/x86_64-unknown-linux-musl/bin/codex",
+    "target": "codex"
+  },
+  "claude@darwin-arm64": {
+    "version": "2.1.346",
+    "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.346.tgz",
+    "sha512": "y5SNU2NyjJZ3Qsmy9wlaxRe2QC0j1EsEM9KZnzMeCSehVSzCDb0tP1c9LOW1gJ1hhkzPDnnTQWSAXkq10ut/pg==",
+    "member": "package/claude",
+    "target": "claude",
+    "sha256": "65f4f3b6c732e4207d2aec33a56242f7d56174de531c76ac7ac5af402dc62136"
+  },
+  "codex@darwin-arm64": {
+    "version": "0.154.0",
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.154.0-darwin-arm64.tgz",
+    "sha512": "HP/vJCH/t2hB9Kg6hotN9UglClJ6/z584fal5lEP14C9gNAgAQS4/kTQC7l5V+BA3TqwDPwINSjul28cX8AYXg==",
+    "member": "package/vendor/aarch64-apple-darwin/bin/codex",
+    "target": "codex",
+    "sha256": "4f85982624b3898c8991cb80c0981b2aa71070e3537046c9a95950318a95afcc"
+  }
+}

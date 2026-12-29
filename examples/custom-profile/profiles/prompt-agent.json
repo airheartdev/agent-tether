@@ -1,0 +1,22 @@
+{
+  "id": "prompt-agent",
+  "version": "1.0.0",
+  "codec": "prompt-wire",
+  "launch": "generic",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "sha256_by_arch": {
+    "amd64": "0000000000000000000000000000000000000000000000000000000000000000",
+    "arm64": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "executable": "/usr/local/bin/prompt-agent",
+  "path": "/v1/prompt",
+  "query": "",
+  "credential": "X-Api-Key",
+  "value": "placeholder",
+  "args": ["--endpoint", "{{ENDPOINT}}", "--model", "{{MODEL}}"],
+  "env": [],
+  "disabled": [],
+  "omitted_schema_keywords": [],
+  "discard": [],
+  "prefix": ""
+}

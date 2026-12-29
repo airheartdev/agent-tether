@@ -64,7 +64,7 @@ func TestIndependentWatchdog(t *testing.T) {
 			in := sample()
 			in.Model = "claude-sonnet-4-6"
 			in.MaxTokens = 8192
-			require.NoError(t, host.send(Start{"start", ProtocolVersion, "claude", policy, testRuntime(), 1 << 30, in, cfg.Lease.Milliseconds()}))
+			require.NoError(t, host.send(Start{Kind: "start", Protocol: ProtocolVersion, Profile: "claude", Policy: policy, Runtime: testRuntime(), Memory: DefaultMemory, Input: in, LeaseMillis: cfg.Lease.Milliseconds()}))
 			id := 0
 			beat := func() {
 				id++

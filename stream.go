@@ -39,14 +39,40 @@ func tokens(n *int) int {
 }
 func (c *wireCodec) Encode(a Answer) (json.RawMessage, error) {
 	var s eventStream
-	id := strings.ReplaceAll(uuid.NewString(), "-", "")
-	usage := record{"input_tokens": tokens(a.Usage.Input), "output_tokens": tokens(a.Usage.Output)}
-	if c.policy.ID == "claude" {
-		s.send("message_start", record{"message": record{"id": "msg_" + id, "type": "message", "role": "assistant", "content": []any{}, "model": c.label, "stop_reason": nil, "stop_sequence": nil, "usage": usage}})
+	var id string
+	if c.idGen != nil {
+		id = c.idGen()
+	} else {
+		id = strings.ReplaceAll(uuid.NewString(), "-", "")
+	}
+	wireModel, _ := c.resolveWireModel(c.attemptModel)
+	if wireModel == "" {
+		return nil, ErrResponse
+	}
+	usage := formatWireUsageRecord(c.policy.CodecName(), a.Usage)
+	if c.policy.CodecName() == "claude" {
+		s.send("message_start", record{"message": record{"id": "msg_" + id, "type": "message", "role": "assistant", "content": []any{}, "model": wireModelName(wireModel, a.Usage), "stop_reason": nil, "stop_sequence": nil, "usage": usage}})
 		index := 0
 		block := func(start, delta record) {
 			s.send("content_block_start", record{"index": index, "content_block": start})
 			s.send("content_block_delta", record{"index": index, "delta": delta})
+			s.send("content_block_stop", record{"index": index})
+			index++
+		}
+		for _, tb := range a.Thinking {
+			if tb.Redacted {
+				s.send("content_block_start", record{"index": index, "content_block": record{"type": "redacted_thinking", "data": tb.Data}})
+				s.send("content_block_stop", record{"index": index})
+				index++
+				continue
+			}
+			s.send("content_block_start", record{"index": index, "content_block": record{"type": "thinking", "thinking": "", "signature": ""}})
+			if tb.Text != "" {
+				s.send("content_block_delta", record{"index": index, "delta": record{"type": "thinking_delta", "thinking": tb.Text}})
+			}
+			if tb.Signature != "" {
+				s.send("content_block_delta", record{"index": index, "delta": record{"type": "signature_delta", "signature": tb.Signature}})
+			}
 			s.send("content_block_stop", record{"index": index})
 			index++
 		}
@@ -61,19 +87,43 @@ func (c *wireCodec) Encode(a Answer) (json.RawMessage, error) {
 		s.send("message_delta", record{"delta": record{"stop_reason": reason, "stop_sequence": nil}, "usage": usage})
 		s.send("message_stop", record{})
 	} else {
-		var output []record
-		response := record{"id": "resp_" + id, "object": "response", "model": "gpt-4.1", "status": "in_progress", "output": []any{}}
+		output := []record{}
+		ns := c.namespace()
+		response := record{"id": "resp_" + id, "object": "response", "model": wireModelName(wireModel, a.Usage), "status": "in_progress", "output": []any{}}
 		s.send("response.created", record{"response": response})
+		for i, tb := range a.Thinking {
+			itemID := tb.ID
+			if itemID == "" {
+				itemID = fmt.Sprintf("rs_%s_%d", id, i)
+				if a.Call != nil {
+					c.rememberReasoningID(a.Call.ID, i, tb, itemID)
+				}
+			}
+			summary := []any{}
+			if !tb.Redacted && tb.Text != "" {
+				summary = []any{record{"type": "summary_text", "text": tb.Text}}
+			}
+			item := record{"id": itemID, "type": "reasoning", "summary": summary}
+			if tb.Redacted {
+				item["encrypted_content"] = tb.Data
+			} else if tb.Signature != "" {
+				item["encrypted_content"] = tb.Signature
+			}
+			for _, kind := range []string{"response.output_item.added", "response.output_item.done"} {
+				s.send(kind, record{"output_index": len(output), "item": item})
+			}
+			output = append(output, item)
+		}
 		if a.Text != "" {
 			item := record{"id": "msg_" + id, "role": "assistant", "type": "message", "content": []any{}}
-			s.send("response.output_item.added", record{"output_index": 0, "item": item})
-			s.send("response.output_text.delta", record{"output_index": 0, "content_index": 0, "item_id": item["id"], "delta": a.Text})
+			s.send("response.output_item.added", record{"output_index": len(output), "item": item})
+			s.send("response.output_text.delta", record{"output_index": len(output), "content_index": 0, "item_id": item["id"], "delta": a.Text})
 			item["content"] = []record{{"type": "output_text", "text": a.Text, "annotations": []any{}}}
-			s.send("response.output_item.done", record{"output_index": 0, "item": item})
+			s.send("response.output_item.done", record{"output_index": len(output), "item": item})
 			output = append(output, item)
 		}
 		if k := a.Call; k != nil {
-			item := record{"id": "fc_" + id, "type": "function_call", "namespace": "mcp__tools", "name": k.Name, "arguments": string(k.Arguments), "call_id": k.ID}
+			item := record{"id": "fc_" + id, "type": "function_call", "namespace": ns, "name": k.Name, "arguments": string(k.Arguments), "call_id": k.ID}
 			for _, kind := range []string{"response.output_item.added", "response.output_item.done"} {
 				s.send(kind, record{"output_index": len(output), "item": item})
 			}
@@ -81,7 +131,6 @@ func (c *wireCodec) Encode(a Answer) (json.RawMessage, error) {
 		}
 		response["output"] = output
 		response["status"] = "completed"
-		usage["total_tokens"] = tokens(a.Usage.Input) + tokens(a.Usage.Output)
 		response["usage"] = usage
 		s.send("response.completed", record{"response": response})
 	}

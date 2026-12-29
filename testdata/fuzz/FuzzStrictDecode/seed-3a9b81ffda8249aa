@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"infer\",\"id\":1,\"route\":\"/v1/messages\",\"query\":\"beta\",\"body\":{\"a\":1}}")

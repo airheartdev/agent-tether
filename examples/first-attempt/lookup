@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""A stand-in host tool for the README's first attempt: one call in, one result out."""
+
+import json
+import sys
+
+call = json.load(sys.stdin)
+if call.get("name") != "lookup":
+    sys.exit("unexpected tool")
+print(json.dumps({"Text": "Example facts about " + str(call["arguments"]["topic"]) + "."}))

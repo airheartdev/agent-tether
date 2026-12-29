@@ -3,7 +3,9 @@ package conformance
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -40,9 +42,10 @@ func Docker(t *testing.T, ctx context.Context, name string, spec tether.Isolatio
 	require.Equal(t, "1000:1000", state.Config.User)
 	for _, pair := range state.Config.Env {
 		key, _, _ := strings.Cut(pair, "=")
-		switch key {
-		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "DATABASE_URL", "OPENAI_API_KEY":
-			t.Fatal("A host credential variable reached the worker.")
+		switch strings.ToUpper(key) {
+		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "DATABASE_URL", "OPENAI_API_KEY",
+			"HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "NO_PROXY", "ALL_PROXY":
+			t.Fatal("A host credential or proxy variable reached the worker.")
 		}
 	}
 	h := state.HostConfig
@@ -54,16 +57,45 @@ func Docker(t *testing.T, ctx context.Context, name string, spec tether.Isolatio
 	require.Contains(t, h.SecurityOpt, "no-new-privileges")
 	require.Empty(t, h.Binds)
 	require.Empty(t, h.Devices)
+	wantTmpfs := 1
+	if spec.CodeMode != nil {
+		wantTmpfs = 2
+	}
 	for _, mount := range state.Mounts {
 		require.Equal(t, "tmpfs", mount.Type)
-		require.Equal(t, "/tmp", mount.Destination)
+		if spec.CodeMode != nil {
+			require.Contains(t, []string{"/tmp", "/scratch"}, mount.Destination)
+		} else {
+			require.Equal(t, "/tmp", mount.Destination)
+		}
 	}
-	require.Len(t, h.Tmpfs, 1)
-	for _, flag := range []string{"nosuid", "nodev", "noexec", "size=64m"} {
+	limits, err := spec.Limits.Resolve(false)
+	if err != nil {
+		limits, err = spec.Limits.Resolve(true)
+	}
+	require.NoError(t, err)
+	require.Len(t, h.Tmpfs, wantTmpfs)
+	tmpfsSize := "size=" + strconv.FormatInt(limits.TmpfsBytes/(1<<20), 10) + "m"
+	for _, flag := range []string{"nosuid", "nodev", "noexec", tmpfsSize} {
 		require.Contains(t, strings.Split(h.Tmpfs["/tmp"], ","), flag)
 	}
-	require.EqualValues(t, 1<<30, h.Memory)
+	if spec.CodeMode != nil {
+		scratchFlags := strings.Split(h.Tmpfs["/scratch"], ",")
+		require.Contains(t, scratchFlags, "nosuid")
+		require.Contains(t, scratchFlags, "nodev")
+		wantScratch := spec.CodeMode.ScratchBytes
+		if wantScratch == 0 {
+			wantScratch = tether.DefaultScratchBytes
+		}
+		require.Contains(t, scratchFlags, fmt.Sprintf("size=%d", wantScratch))
+		if spec.CodeMode.ExecPython {
+			require.Contains(t, scratchFlags, "exec")
+		} else {
+			require.Contains(t, scratchFlags, "noexec")
+		}
+	}
+	require.EqualValues(t, limits.MemoryBytes, h.Memory)
 	require.EqualValues(t, h.Memory, h.MemorySwap)
-	require.EqualValues(t, 1_000_000_000, h.NanoCpus)
-	require.EqualValues(t, 128, h.PidsLimit)
+	require.EqualValues(t, int64(limits.CPUs)*1_000_000_000, h.NanoCpus)
+	require.EqualValues(t, limits.MaxPIDs, h.PidsLimit)
 }

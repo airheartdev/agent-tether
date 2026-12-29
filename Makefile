@@ -1,6 +1,9 @@
 .PHONY: image test
 image:
-	@bash images/build.sh "$(PROFILE)" "$(RUNNER)"
+	@bash images/build.sh "$(PROFILE)" "$(RUNNER)" "$(ARCH)"
 test:
 	go test -race ./...
+	cd clients/python && python3 -m unittest discover -s tests
+	cd clients/typescript && npm run typecheck && npm test
 	GOOS=linux GOARCH=arm64 go vet ./...
+	GOOS=linux GOARCH=amd64 go vet ./...

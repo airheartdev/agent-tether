@@ -1,0 +1,17 @@
+{
+  "profile": "claude",
+  "version": "2.1.346",
+  "codec": "claude",
+  "billing_pattern": "^x-anthropic-billing-header: cc_version=2\\.1\\.346\\.[a-zA-Z0-9]+; cc_entrypoint=sdk-cli;$",
+  "sdk_identity": "You are a Claude agent, built on Anthropic's Claude Agent SDK.",
+  "kernel_pattern": "OS Version: Linux [A-Za-z0-9._+-]+",
+  "kernel_replacement": "OS Version: Linux KERNEL",
+  "environment_hash": "3bef95a6d9b97e4b91b28eddc871f8aaa040b19c9d07d640ba9e98404f8df5d5",
+  "counter_pattern": "^<system-reminder>\\n<total_tokens>[0-9]+ tokens left</total_tokens>\\n</system-reminder>$",
+  "date_pattern": "^<system-reminder>\\nToday's date is [0-9]{4}-[0-9]{2}-[0-9]{2}\\.\\n</system-reminder>\\n$",
+  "models": {
+    "claude-sonnet-4-6": {
+      "reminder": "<system-reminder>\nYou are powered by the model named Sonnet 4.6. The exact model ID is claude-sonnet-4-6. Assistant knowledge cutoff is August 2025.\n</system-reminder>"
+    }
+  }
+}

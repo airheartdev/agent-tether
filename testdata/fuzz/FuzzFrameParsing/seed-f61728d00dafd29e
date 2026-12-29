@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"failure\",\"reason\":\"oom\",\"evidence\":{\"signal\":9,\"sent\":false,\"before\":0,\"after\":1}}")
