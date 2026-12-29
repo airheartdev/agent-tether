@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf16"
 )
 
 type inputValidator interface {
@@ -1028,6 +1030,36 @@ func (c *wireCodec) messages(x fields, v Conversation, maxFrame int) error {
 	return c.verifyClaudeHistory(messages, v.History, maxFrame)
 }
 
+// Claude Code sends a tool error of up to maxClaudeErrorText UTF-16 code units in
+// full. Of a longer one it keeps cutClaudeErrorText units, half from each end.
+const (
+	maxClaudeErrorText = 11_024
+	cutClaudeErrorText = 10_000
+)
+
+// claudeResultString returns the text Claude Code puts in a tool result that it
+// sends as one string and not as a list of text blocks: a failed or blank one.
+// The CLI writes these words, and the provider still gets the host's own result.
+func claudeResultString(r ToolResult, tool string) (string, bool) {
+	text := strings.TrimFunc(r.Text, func(c rune) bool {
+		// JavaScript's trim, which differs from unicode.IsSpace in two runes.
+		return c == '\ufeff' || c != '\u0085' && unicode.IsSpace(c)
+	})
+	switch {
+	case !r.IsError && text != "":
+		return "", false
+	case !r.IsError:
+		return "(" + tool + " completed with no output)", true
+	case text == "":
+		return "Command failed with no output", true
+	}
+	if units := utf16.Encode([]rune(text)); len(units) > maxClaudeErrorText {
+		const end = cutClaudeErrorText / 2
+		text = fmt.Sprintf("%s\n\n... [%d characters truncated] ...\n\n%s", string(utf16.Decode(units[:end])), len(units)-cutClaudeErrorText, string(utf16.Decode(units[len(units)-end:])))
+	}
+	return text, true
+}
+
 func (c *wireCodec) verifyClaudeHistory(messages []fields, history []Exchange, maxFrame int) error {
 	for i, h := range history {
 		call := h.Answer.Call
@@ -1067,6 +1099,14 @@ func (c *wireCodec) verifyClaudeHistory(messages []fields, history []Exchange, m
 		content := rows(result[0]["content"])
 		if containsClaudeThinkingBlock(content) {
 			return &RequestFault{"thinking"}
+		}
+		if want, single := claudeResultString(h.Result, c.ToolName(call.Name)); single {
+			got, ok := decodeString(result[0]["content"])
+			counterText, found := strings.CutPrefix(got, want+"\n\n")
+			if !ok || !found || !c.counterPattern().MatchString(counterText) {
+				return &RequestFault{"result text"}
+			}
+			continue
 		}
 		if len(content) != 2 || !textBlockWithLimit(content[0], maxFrame) || !textBlockWithLimit(content[1], maxFrame) || !eqWithLimit(content[0]["text"], h.Result.Text+"\n", maxFrame) {
 			return &RequestFault{"result text"}
@@ -1207,7 +1247,11 @@ func (c *wireCodec) responses(x fields, v Conversation, maxFrame int) error {
 		if !names(b, "type id call_id output") || !eqWithLimit(b["type"], "function_call_output", maxFrame) || !eqWithLimit(b["call_id"], call.ID, maxFrame) {
 			return &RequestFault{"result"}
 		}
+		// Codex leaves out the second part when the result is empty.
 		output := rows(b["output"])
+		if h.Result.Text == "" && len(output) == 1 {
+			output = append(output, fields{"type": raw(`"input_text"`), "text": raw(`""`)})
+		}
 		if len(output) != 2 || !names(output[0], "type text") || !names(output[1], "type text") || !eqWithLimit(output[0]["type"], "input_text", maxFrame) || !eqWithLimit(output[1]["type"], "input_text", maxFrame) || !eqWithLimit(output[1]["text"], h.Result.Text, maxFrame) {
 			return &RequestFault{"result text"}
 		}
@@ -1253,22 +1297,58 @@ func (c *wireCodec) matchesSchema(wire, canonical raw) bool {
 	if StrictDecodeWithLimit(canonical, &schema, maxFrame) != nil || schema == nil {
 		return false
 	}
-	var project func(map[string]any)
-	project = func(node map[string]any) {
-		for _, key := range c.policy.OmittedSchemaKeywords {
-			delete(node, key)
+	c.projectSchema(schema, false)
+	if eqWithLimit(wire, schema, maxFrame) {
+		return true
+	}
+	c.projectSchema(schema, true)
+	return eqWithLimit(wire, schema, maxFrame)
+}
+
+// projectSchema rewrites a schema and every schema inside it the way Codex does
+// for the model. It always removes the constraints the policy lists. With
+// normalize it also makes two changes that keep the meaning: an object schema
+// without "properties" gets an empty one, and "const" becomes an "enum" of one.
+func (c *wireCodec) projectSchema(node map[string]any, normalize bool) {
+	if normalize {
+		if _, has := node["properties"]; !has && allowsObject(node["type"]) {
+			node["properties"] = map[string]any{}
 		}
-		if props, ok := node["properties"].(map[string]any); ok {
-			for _, prop := range props {
-				if child, ok := prop.(map[string]any); ok {
-					project(child)
-				}
-			}
-		}
-		if items, ok := node["items"].(map[string]any); ok {
-			project(items)
+		if value, has := node["const"]; has {
+			node["enum"] = []any{value}
+			delete(node, "const")
 		}
 	}
-	project(schema)
-	return eqWithLimit(wire, schema, maxFrame)
+	for _, key := range c.policy.OmittedSchemaKeywords {
+		delete(node, key)
+	}
+	project := func(child any) {
+		if child, ok := child.(map[string]any); ok {
+			c.projectSchema(child, normalize)
+		}
+	}
+	project(node["items"])
+	project(node["additionalProperties"])
+	for _, key := range []string{"properties", "$defs", "definitions"} {
+		if table, ok := node[key].(map[string]any); ok {
+			for _, child := range table {
+				project(child)
+			}
+		}
+	}
+	for _, key := range []string{"anyOf", "oneOf", "allOf"} {
+		if branches, ok := node[key].([]any); ok {
+			for _, child := range branches {
+				project(child)
+			}
+		}
+	}
+}
+
+// allowsObject reports whether a schema's "type" is or includes "object".
+func allowsObject(schemaType any) bool {
+	if types, ok := schemaType.([]any); ok {
+		return slices.Contains(types, any("object"))
+	}
+	return schemaType == "object"
 }

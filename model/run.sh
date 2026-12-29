@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Model-checks the AgentTether attempt and session state machines with TLC.
 #   model/run.sh
+#   MODEL_SHARD=2/10 model/run.sh   # every tenth check, starting with the second; shards 1 to 10 run them all
 # 1. The full model with authority loss, deadline and teardown grace.
 # 2. The model without environment faults, checking for deadlock.
 # 3. Mutants, each reintroducing a specific protocol or state-machine defect, must violate a named invariant
@@ -24,9 +25,15 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cp "$HERE"/AttemptStateMachine.tla "$HERE"/SessionStateMachine.tla "$HERE"/*.cfg "$WORK"/
 cd "$WORK"
 fail=0
+[[ "${MODEL_SHARD:=1/1}" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && shard="${BASH_REMATCH[1]}" shards="${BASH_REMATCH[2]}" && (( shard <= shards )) ||
+  { echo "MODEL_SHARD must be N/TOTAL, such as 2/10" >&2; exit 2; }
+seen=0 ran=0
 check() { # name cfg module expected-regex
+  seen=$((seen + 1))
+  (( (seen - 1) % shards == shard - 1 )) || return 0
+  ran=$((ran + 1)); local began=$SECONDS
   out="$("$JAVA" -cp "$TLA_JAR" tlc2.TLC -workers auto -config "$2" "$3" 2>&1 || true)"
-  if grep -Eq "$4" <<<"$out"; then echo "ok    $1"; else echo "FAIL  $1"; grep -E "Error|violated|rror" <<<"$out" | head -4; fail=1; fi
+  if grep -Eq "$4" <<<"$out"; then echo "ok    $1 ($((SECONDS - began))s)"; else echo "FAIL  $1"; grep -E "Error|violated|rror" <<<"$out" | head -4; fail=1; fi
 }
 mutate() { # module old new
   python3 - "$1" "$2" "$3" <<'PY'
@@ -671,4 +678,5 @@ done
 
 printf 'SPECIFICATION Spec\nCONSTANTS MaxConcurrency = 1\n          MaxModelCalls = 1\n          MaxLeaseWindow = 2\n          MaxCeiling = 2\n          MaxRenewals = 1\n          MaxMessages = 0\n          MaxPauses = 1\n          EnvFaults = TRUE\n          OpeningRenewal = FALSE\n          AlwaysQueue = FALSE\n          MaxToolMismatches = 0\nINVARIANT NeverRenewWhilePaused\nCHECK_DEADLOCK FALSE\n' > "SP_NeverRenewWhilePaused.cfg"
 check "session pause reachable: NeverRenewWhilePaused" "SP_NeverRenewWhilePaused.cfg" SessionStateMachine.tla "Invariant NeverRenewWhilePaused is violated"
+echo "shard $MODEL_SHARD: ran $ran of $seen checks"
 exit $fail

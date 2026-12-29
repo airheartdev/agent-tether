@@ -343,7 +343,14 @@ func landlockProgram(scratchDir, pythonBin string) error {
 	// Negative controls: prove system config, CLI directory, and MCP relay config
 	// files cannot be opened by confined programs. Socket isolation for the MCP
 	// relay is enforced by loopback TCP + seccompProgram() below (not Landlock).
-	for _, blocked := range []string{"/etc/os-release", "/tmp/cli", relayDir, relayConfigPath, "/tmp"} {
+	return refusedPaths(programBlockedPaths())
+}
+
+// refusedPaths proves that every path is refused with EACCES. A path that opens,
+// directly or through a link, fails, and so does one that is missing: it proves
+// nothing about the confinement.
+func refusedPaths(paths []string) error {
+	for _, blocked := range paths {
 		fd, err := unix.Open(blocked, unix.O_RDONLY, 0)
 		if err != unix.EACCES {
 			if err == nil {

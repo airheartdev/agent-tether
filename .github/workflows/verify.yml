@@ -33,11 +33,18 @@ jobs:
   model:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
+    strategy:
+      # Together the shards run every check. One job would take many hours.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check the attempt and session state machines and their mutations
+        env:
+          MODEL_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           set -euo pipefail
           JAVA=$(command -v java)

@@ -319,7 +319,7 @@ func TestBuiltinCodecsVerifyFromFixtures(t *testing.T) {
 			Answer: Answer{Call: &Call{ID: "call_1", Name: "lookup", Arguments: raw(`{"q":"test"}`)}},
 			Result: ToolResult{Text: "ok"},
 		}}
-		makeTurn2 := func(out0, out1 record) raw {
+		makeTurn2 := func(out ...record) raw {
 			b, e := json.Marshal(record{
 				"model":        "gpt-4.1",
 				"instructions": "Do research.",
@@ -331,7 +331,7 @@ func TestBuiltinCodecsVerifyFromFixtures(t *testing.T) {
 					{"type": "message", "role": "user", "content": []record{{"type": "input_text", "text": env}}},
 					{"type": "message", "role": "user", "content": []record{{"type": "input_text", "text": "Hello\n"}}},
 					{"type": "function_call", "namespace": "mcp__tools", "name": "lookup", "call_id": "call_1", "arguments": `{"q":"test"}`},
-					{"type": "function_call_output", "call_id": "call_1", "output": []record{out0, out1}},
+					{"type": "function_call_output", "call_id": "call_1", "output": out},
 				},
 			})
 			require.NoError(t, e)
@@ -340,6 +340,17 @@ func TestBuiltinCodecsVerifyFromFixtures(t *testing.T) {
 		goodOut0 := record{"type": "input_text", "text": "Wall time: 0.1 seconds\nOutput:"}
 		goodOut1 := record{"type": "input_text", "text": "ok"}
 		require.NoError(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(goodOut0, goodOut1), convWithHistory))
+
+		// Codex sends only the wall time for an empty result, and only for that.
+		require.ErrorAs(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(goodOut0), convWithHistory), &fault)
+		require.Equal(t, "result text", fault.Category)
+		emptyResult := convWithHistory
+		emptyResult.History = []Exchange{{Answer: convWithHistory.History[0].Answer}}
+		require.NoError(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(goodOut0), emptyResult))
+		require.ErrorAs(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(goodOut0, goodOut1), emptyResult), &fault)
+		require.Equal(t, "result text", fault.Category)
+		require.ErrorAs(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(), emptyResult), &fault)
+		require.Equal(t, "result text", fault.Category)
 		require.ErrorAs(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(record{"type": "input_text", "text": "Wall time: 0.1 seconds\nOutput:", "extra": 1}, goodOut1), convWithHistory), &fault)
 		require.Equal(t, "result text", fault.Category)
 		require.ErrorAs(t, prof.Codec.Verify("/v1/responses", "none", makeTurn2(goodOut0, record{"type": "input_text", "text": "ok", "extra": 1}), convWithHistory), &fault)

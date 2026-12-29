@@ -261,14 +261,14 @@ func TestCodeModeContainerPythonConfinementAndOOMRecovery(t *testing.T) {
 				},
 			}
 
-			// Turn 1: probe Landlock file-open denial (/etc/os-release, /tmp/cli,
+			// Turn 1: probe Landlock file-open denial (/etc/passwd, /tmp/cli,
 			// /tmp/relay, /tmp/relay/config, /tmp), actual AF_UNIX connection denial
 			// (no /tmp/tools.sock or other /tmp Unix relay socket), and actual
 			// loopback TCP socket/socketpair denial even with listening ports in
 			// /proc/self/net/tcp.
 			probeCode := strings.Join([]string{
 				"import os, socket",
-				"for path in ('/etc/os-release', '/tmp/cli', '/tmp/relay', '/tmp/relay/config', '/tmp'):",
+				"for path in ('/etc/passwd', '/tmp/cli', '/tmp/relay', '/tmp/relay/config', '/tmp'):",
 				"    try:",
 				"        open(path)",
 				"        raise SystemExit('LANDLOCK_BREACH:' + path)",
@@ -433,7 +433,7 @@ func TestCodeModeContainerProgramGrantsAndCallbackRaces(t *testing.T) {
 				Tools: []tether.Definition{
 					{Name: tether.LocalToolExecPython, Description: "Run Python.", Schema: json.RawMessage(`{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}`)},
 					{Name: "lookup", Description: "Look up topic.", Schema: json.RawMessage(`{"type":"object","properties":{"topic":{"type":"string"}},"required":["topic"],"additionalProperties":false}`)},
-					{Name: "forbidden", Description: "Ungranted host tool.", Schema: json.RawMessage(`{"type":"object"}`)},
+					{Name: "forbidden", Description: "Ungranted host tool.", Schema: json.RawMessage(`{"type":"object","properties":{"target":{"oneOf":[{"type":"object","properties":{"kind":{"type":"string","const":"a"},"names":{"type":"array","minItems":1,"maxItems":5,"items":{"type":"object","additionalProperties":{"type":"string","maxLength":20}}}},"required":["kind"],"additionalProperties":false},{"type":"object"}]}}}`)},
 				},
 			}
 
@@ -765,7 +765,7 @@ func TestCodeModeContainerPythonFailureRecoveryModes(t *testing.T) {
 
 				failArgs, err := json.Marshal(map[string]string{"code": fc.failCode})
 				require.NoError(t, err)
-				retryArgs, err := json.Marshal(map[string]string{"code": "print('" + fc.retryMarker + "')\n"})
+				retryArgs, err := json.Marshal(map[string]string{"code": "print('" + fc.retryMarker + "')\nprint('x' * 14000)\n"})
 				require.NoError(t, err)
 
 				var audits []tether.LocalToolAudit

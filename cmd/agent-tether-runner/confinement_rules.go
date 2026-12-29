@@ -230,6 +230,14 @@ func cliLandlockRules(cli, runnerBinary string, claudeLibs []string) []landlockR
 	return rules
 }
 
+// programBlockedPaths lists what a confined program must fail to open: a system
+// file, the CLI's directory and the MCP relay's. The system file must be a real
+// file outside every directory in programLandlockRules. /etc/os-release is not:
+// it links into /usr/lib, which a program may read.
+func programBlockedPaths() []string {
+	return []string{"/etc/passwd", "/tmp/cli", relayDir, relayConfigPath, "/tmp"}
+}
+
 func programLandlockRules(scratchDir, pythonBin string) []landlockRule {
 	return []landlockRule{
 		{path: scratchDir, rights: llDirRWX, isDir: true, mustExist: true},

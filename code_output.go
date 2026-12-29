@@ -18,8 +18,10 @@ const (
 	// envelope across every ProgramFailureKind without turning recoverable
 	// program failures into attempt refusals (E5/E6).
 	MinAllowedModelOutput = 256
-	// DefaultMaxModelOutput caps the program output returned to the model by default.
-	DefaultMaxModelOutput = 16 << 10
+	// DefaultMaxModelOutput caps the program output returned to the model by
+	// default. Codex shortens a tool result of about 12,000 bytes itself, and
+	// verification refuses the shortened one, so the default stays below that.
+	DefaultMaxModelOutput = 10 << 10
 	// MaxAllowedModelOutput guarantees model output plus tool/MCP framing stays under MaxFrame.
 	MaxAllowedModelOutput = MaxFrame - 2048
 	// DefaultOutputChunkBytes bounds each raw output chunk so JSON-escaped frames stay well under MaxFrame.
@@ -151,7 +153,8 @@ func encodeAuditBytes(raw []byte) (encoding, data string) {
 // OutputConfig bounds program output returned to the model while delivering
 // full program logs to the host audit hook and optional streaming OutputSink.
 type OutputConfig struct {
-	// MaxModelBytes caps output returned to the model (default 16 KiB, range [MinAllowedModelOutput, MaxAllowedModelOutput]).
+	// MaxModelBytes caps output returned to the model (default 10 KiB, range [MinAllowedModelOutput, MaxAllowedModelOutput]).
+	// Codex cuts a result of about 12,000 bytes, which ends the run, so do not raise it with Codex.
 	MaxModelBytes int
 	// MaxAuditBytes caps total raw bytes accepted per program invocation.
 	// Without OutputSink, defaults to MaxAuditMemoryBytes when set or

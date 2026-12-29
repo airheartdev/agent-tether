@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -21,11 +22,11 @@ func TestProgramLandlockRulesGrantFileOnlyRightsToPythonBinary(t *testing.T) {
 		if !r.isDir {
 			require.Zero(t, r.rights&llAccessDirOnly, "non-directory rule %s must not carry directory-only rights", r.path)
 		}
-		require.NotEqual(t, "/tmp", r.path)
-		require.NotEqual(t, "/tmp/cli", r.path)
-		require.NotEqual(t, "/tmp/relay", r.path)
-		require.NotEqual(t, "/tmp/relay/config", r.path)
-		require.NotEqual(t, "/etc/os-release", r.path)
+		require.NotContains(t, programBlockedPaths(), "/etc/os-release", "it links into /usr/lib, which a program may read")
+		for _, blocked := range programBlockedPaths() {
+			require.NotEqual(t, blocked, r.path)
+			require.False(t, r.isDir && strings.HasPrefix(blocked, r.path+"/"), "%s lies in %s, which a program may read", blocked, r.path)
+		}
 	}
 	require.True(t, foundPython)
 }

@@ -3,8 +3,11 @@ package agenttether_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -152,6 +155,74 @@ func TestProfileTurns(t *testing.T) {
 				baseline = data
 			} else {
 				require.Equal(t, baseline, data)
+			}
+		})
+	}
+}
+
+// HOST-1/E6. Each CLI words a failed, blank or very long tool result its own way
+// in the next model request, and verification must accept that wording. The host
+// keeps the result as the tool returned it.
+func TestToolResultShapesReachTheNextTurn(t *testing.T) {
+	runtime := os.Getenv("TETHER_RUNTIME")
+	if runtime == "" {
+		t.Skip("Set TETHER_RUNTIME and both local image IDs to run offline container tests.")
+	}
+	results := []tether.ToolResult{
+		{Text: "ok"},
+		{Text: ""},
+		{Text: " \n"},
+		{Text: "line\n"},
+		{Text: "write failed", IsError: true},
+		{Text: "  padded \n\n", IsError: true},
+		{Text: "", IsError: true},
+		{Text: "\n", IsError: true},
+		{Text: "<error>a</error> é\u2028\r\nz", IsError: true},
+		{Text: strings.Repeat("a", 5500) + strings.Repeat("b", 5524), IsError: true},
+		{Text: strings.Repeat("a", 5500) + strings.Repeat("b", 5525), IsError: true},
+	}
+	for _, profile := range []string{"claude", "codex"} {
+		t.Run(profile, func(t *testing.T) {
+			results := results
+			if profile == "claude" {
+				// Codex cuts any result this long, which verification refuses.
+				results = append(slices.Clone(results), tether.ToolResult{Text: strings.Repeat("\U0001f600", 6000), IsError: true})
+			}
+			model := profileTestModel(profile)
+			cfg := tether.Config{Image: os.Getenv("TETHER_IMAGE_" + profile), Heartbeat: time.Second, Lease: 30 * time.Second, Grace: 2 * time.Second}
+			p, err := tether.BuiltinWithOptions(profile, admitTestRuntime(t, runtime), model, cfg, profileTestOptions(profile)...)
+			require.NoError(t, err)
+			var history []tether.Exchange
+			h := tether.Host{
+				Profile:   p,
+				Authority: containerGrant{},
+				Model: func(_ context.Context, c tether.Conversation) (tether.Answer, tether.CallbackError) {
+					history = c.History
+					n := len(c.History)
+					if n == len(results) {
+						return tether.Answer{Text: "done"}, tether.CallbackError{}
+					}
+					return tether.Answer{Call: &tether.Call{ID: "call_" + strconv.Itoa(n), Name: "lookup", Arguments: json.RawMessage(`{"n":` + strconv.Itoa(n) + `}`)}}, tether.CallbackError{}
+				},
+				Tool: func(_ context.Context, call tether.Call) (tether.ToolResult, tether.CallbackError) {
+					var args struct{ N int }
+					if json.Unmarshal(call.Arguments, &args) != nil || args.N < 0 || args.N >= len(results) {
+						return tether.ToolResult{}, tether.CallbackError{Independent: errors.New("unexpected arguments")}
+					}
+					return results[args.N], tether.CallbackError{}
+				},
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+			defer cancel()
+			res, err := h.Run(ctx, tether.Input{
+				Instructions: "Look things up.", Parts: []string{"Begin."}, Model: model, MaxTokens: 8192, MaxTurns: len(results) + 1,
+				Tools: []tether.Definition{{Name: "lookup", Description: "Look up.", Schema: json.RawMessage(`{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]}`)}},
+			})
+			require.NoError(t, err, "after %d results", len(history))
+			require.Equal(t, "done", res.Text)
+			require.Len(t, history, len(results))
+			for i, want := range results {
+				require.Equal(t, want, history[i].Result)
 			}
 		})
 	}

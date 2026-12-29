@@ -51,3 +51,45 @@ func TestEnvelopeBound(t *testing.T) {
 	_, err = encodeFrame(Response{Kind: "reply", ID: 1, Body: body})
 	require.ErrorIs(t, err, ErrSize)
 }
+
+// HOST-1. Codex rewrites every schema inside a tool's schema, not only
+// those under "properties" and "items" (codex-rs/tools/src/json_schema.rs).
+func TestSchemaProjectionMatchesCodexRewrites(t *testing.T) {
+	policy, _, err := LoadPolicy("codex")
+	require.NoError(t, err)
+	c := wireCodec{policy: policy}
+	for name, tc := range map[string]struct{ declared, sent string }{
+		"object without properties": {`{"type":"object"}`, `{"type":"object","properties":{}}`},
+		"nested in properties":      {`{"type":"object","properties":{"a":{"type":"object"}}}`, `{"type":"object","properties":{"a":{"type":"object","properties":{}}}}`},
+		"nullable object":           {`{"type":["object","null"]}`, `{"type":["object","null"],"properties":{}}`},
+		"items":                     {`{"type":"array","maxItems":2,"items":{"type":"object"}}`, `{"type":"array","items":{"type":"object","properties":{}}}`},
+		"additional properties":     {`{"type":"object","properties":{},"additionalProperties":{"type":"string","maxLength":4}}`, `{"type":"object","properties":{},"additionalProperties":{"type":"string"}}`},
+		"const":                     {`{"type":"string","const":"a"}`, `{"type":"string","enum":["a"]}`},
+		"oneOf":                     {`{"type":"object","oneOf":[{"type":"object","properties":{"n":{"type":"integer","minimum":1}}},{"type":"object"}]}`, `{"type":"object","properties":{},"oneOf":[{"type":"object","properties":{"n":{"type":"integer"}}},{"type":"object","properties":{}}]}`},
+		// As captured from the pinned CLI.
+		"captured from Codex":        {`{"type":"object","oneOf":[{"type":"object","description":"A.","properties":{"kind":{"type":"string","const":"a"},"items":{"type":"array","minItems":1,"maxItems":5,"uniqueItems":true,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":20},"bare":{"type":"object"}},"required":["name"],"additionalProperties":false}}},"required":["kind"],"additionalProperties":false},{"type":"object","properties":{"kind":{"type":"string","enum":["b"]},"n":{"type":"integer","minimum":1,"maximum":9},"u":{"anyOf":[{"type":"string","maxLength":3},{"type":"null"}]},"v":{"allOf":[{"type":"string","minLength":2}]},"m":{"type":"object","additionalProperties":{"type":"string","maxLength":4}}},"required":["kind"]}]}`, `{"type":"object","properties":{},"oneOf":[{"type":"object","description":"A.","properties":{"items":{"type":"array","items":{"type":"object","properties":{"bare":{"type":"object","properties":{}},"name":{"type":"string"}},"required":["name"],"additionalProperties":false},"minItems":1},"kind":{"type":"string","enum":["a"]}},"required":["kind"],"additionalProperties":false},{"type":"object","properties":{"kind":{"type":"string","enum":["b"]},"m":{"type":"object","properties":{},"additionalProperties":{"type":"string"}},"n":{"type":"integer"},"u":{"anyOf":[{"type":"string"},{"type":"null"}]},"v":{"allOf":[{"type":"string"}]}},"required":["kind"]}]}`},
+		"anyOf":                      {`{"anyOf":[{"type":"string","maxLength":3},{"type":"null"}]}`, `{"anyOf":[{"type":"string"},{"type":"null"}]}`},
+		"allOf":                      {`{"allOf":[{"type":"string","minLength":3}]}`, `{"allOf":[{"type":"string"}]}`},
+		"$defs":                      {`{"$ref":"#/$defs/a","$defs":{"a":{"type":"object"}}}`, `{"$ref":"#/$defs/a","$defs":{"a":{"type":"object","properties":{}}}}`},
+		"property named like a type": {`{"type":"object","properties":{"properties":{"type":"object"},"const":{"type":"string"}}}`, `{"type":"object","properties":{"properties":{"type":"object","properties":{}},"const":{"type":"string"}}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.True(t, c.matchesSchema(raw(tc.sent), raw(tc.declared)))
+		})
+	}
+	for name, tc := range map[string]struct{ declared, sent string }{
+		"added property":            {`{"type":"object"}`, `{"type":"object","properties":{"added":{"type":"string"}}}`},
+		"only some objects filled":  {`{"type":"object","properties":{"a":{"type":"object"},"b":{"type":"object"}}}`, `{"type":"object","properties":{"a":{"type":"object","properties":{}},"b":{"type":"object"}}}`},
+		"different const":           {`{"type":"string","const":"a"}`, `{"type":"string","enum":["b"]}`},
+		"wider const":               {`{"type":"string","const":"a"}`, `{"type":"string","enum":["a","b"]}`},
+		"missing branch":            {`{"oneOf":[{"type":"string"},{"type":"null"}]}`, `{"oneOf":[{"type":"string"}]}`},
+		"changed branch":            {`{"oneOf":[{"type":"string"},{"type":"null"}]}`, `{"oneOf":[{"type":"string"},{"type":"object","properties":{}}]}`},
+		"extra properties allowed":  {`{"type":"object","additionalProperties":false}`, `{"type":"object","properties":{}}`},
+		"required argument dropped": {`{"type":"object","required":["a"]}`, `{"type":"object","properties":{}}`},
+		"properties on a string":    {`{"type":"string"}`, `{"type":"string","properties":{}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.False(t, c.matchesSchema(raw(tc.sent), raw(tc.declared)))
+		})
+	}
+}

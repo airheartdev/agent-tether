@@ -418,9 +418,10 @@ func TestWatchLoopRejectsExpiredLeaseRenewal(t *testing.T) {
 		initOnce := sync.Once{}
 		initialized := make(chan struct{})
 		nowFn := func() time.Time {
-			initOnce.Do(func() { close(initialized) })
 			mu.Lock()
 			defer mu.Unlock()
+			// Runs after the return value is read, so an advance cannot come first.
+			defer initOnce.Do(func() { close(initialized) })
 			return cur
 		}
 		advance := func(d time.Duration) {
@@ -461,9 +462,10 @@ func TestWatchLoopRejectsExpiredLeaseRenewal(t *testing.T) {
 		initOnce := sync.Once{}
 		initialized := make(chan struct{})
 		nowFn := func() time.Time {
-			initOnce.Do(func() { close(initialized) })
 			mu.Lock()
 			defer mu.Unlock()
+			// Runs after the return value is read, so an advance cannot come first.
+			defer initOnce.Do(func() { close(initialized) })
 			return cur
 		}
 		advance := func(d time.Duration) {
@@ -553,9 +555,10 @@ func TestWatchLoopRejectsExpiredLeaseRenewal(t *testing.T) {
 		initOnce := sync.Once{}
 		initialized := make(chan struct{})
 		nowFn := func() time.Time {
-			initOnce.Do(func() { close(initialized) })
 			mu.Lock()
 			defer mu.Unlock()
+			// Runs after the return value is read, so an advance cannot come first.
+			defer initOnce.Do(func() { close(initialized) })
 			if len(queued) > 0 {
 				ts := queued[0]
 				queued = queued[1:]
@@ -628,9 +631,10 @@ func TestWatchLoopRejectsExpiredLeaseRenewal(t *testing.T) {
 		initOnce := sync.Once{}
 		initialized := make(chan struct{})
 		nowFn := func() time.Time {
-			initOnce.Do(func() { close(initialized) })
 			mu.Lock()
 			defer mu.Unlock()
+			// Runs after the return value is read, so an advance cannot come first.
+			defer initOnce.Do(func() { close(initialized) })
 			if len(queued) > 0 {
 				ts := queued[0]
 				queued = queued[1:]

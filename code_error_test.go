@@ -211,6 +211,52 @@ func TestDecodeResponseIsError(t *testing.T) {
 	require.ErrorIs(t, err, ErrFrame)
 }
 
+const claudeCounterText = "<system-reminder>\n<total_tokens>1000 tokens left</total_tokens>\n</system-reminder>"
+
+// claudeWireContent builds a tool result's content as Claude Code sends
+// it: a string for a failed or blank result, two text blocks for any other.
+func claudeWireContent(text string, isError bool, tool string) any {
+	trimmed := strings.TrimSpace(text)
+	switch {
+	case isError && trimmed == "":
+		return "Command failed with no output\n\n" + claudeCounterText
+	case isError:
+		return trimmed + "\n\n" + claudeCounterText
+	case trimmed == "":
+		return "(" + tool + " completed with no output)\n\n" + claudeCounterText
+	}
+	return []map[string]any{{"type": "text", "text": text + "\n"}, {"type": "text", "text": claudeCounterText}}
+}
+
+// G2. The texts Claude Code writes itself, following those captured from
+// the pinned image. TestToolResultShapesReachTheNextTurn checks them against the real CLI.
+func TestClaudeResultString(t *testing.T) {
+	long := strings.Repeat("a", 9000) + strings.Repeat("b", 9000)
+	cut := strings.Repeat("a", 5000) + "\n\n... [8000 characters truncated] ...\n\n" + strings.Repeat("b", 5000)
+	for name, tc := range map[string]struct {
+		result ToolResult
+		want   string
+		single bool
+	}{
+		"text":                  {ToolResult{Text: "x"}, "", false},
+		"empty":                 {ToolResult{}, "(mcp__tools__lookup completed with no output)", true},
+		"blank":                 {ToolResult{Text: " \n\ufeff"}, "(mcp__tools__lookup completed with no output)", true},
+		"error":                 {ToolResult{Text: "  x \n\n", IsError: true}, "x", true},
+		"empty error":           {ToolResult{IsError: true}, "Command failed with no output", true},
+		"next line is not trim": {ToolResult{Text: "x\u0085", IsError: true}, "x\u0085", true},
+		"longest whole error":   {ToolResult{Text: long[:11024], IsError: true}, long[:11024], true},
+		"shortest cut error":    {ToolResult{Text: long[:11025], IsError: true}, long[:5000] + "\n\n... [1025 characters truncated] ...\n\n" + long[6025:11025], true},
+		"long error":            {ToolResult{Text: long, IsError: true}, cut, true},
+		"counted in UTF-16":     {ToolResult{Text: strings.Repeat("\U0001f600", 5513), IsError: true}, strings.Repeat("\U0001f600", 2500) + "\n\n... [1026 characters truncated] ...\n\n" + strings.Repeat("\U0001f600", 2500), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, single := claudeResultString(tc.result, "mcp__tools__lookup")
+			require.Equal(t, tc.single, single)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
 // G2/E6. Claude history verification must require is_error=true when the host
 // recorded a failed tool result (rejecting omission, false, or null), and
 // reject any is_error key when the host recorded a non-error tool result.
@@ -248,10 +294,7 @@ func TestClaudeHistoryVerificationRequiresRecordedIsErrorFlag(t *testing.T) {
 		blk := map[string]any{
 			"type":        "tool_result",
 			"tool_use_id": "call_1",
-			"content": []map[string]any{
-				{"type": "text", "text": text + "\n"},
-				{"type": "text", "text": "<system-reminder>\n<total_tokens>1000 tokens left</total_tokens>\n</system-reminder>"},
-			},
+			"content":     claudeWireContent(text, isErrorVal == true, codec.ToolName(LocalToolExecPython)),
 		}
 		if hasIsError {
 			blk["is_error"] = isErrorVal
@@ -297,7 +340,29 @@ func TestClaudeHistoryVerificationRequiresRecordedIsErrorFlag(t *testing.T) {
 		require.ErrorIs(t, codec.verifyClaudeHistory(msgs, errHist, MaxFrame), ErrRequest)
 	})
 
+	for name, content := range map[string]any{
+		"changed text":     "other\n\n" + claudeCounterText,
+		"added text":       errText + " more\n\n" + claudeCounterText,
+		"no counter":       errText,
+		"text after":       errText + "\n\n" + claudeCounterText + "\nmore",
+		"text blocks":      []map[string]any{{"type": "text", "text": errText + "\n"}, {"type": "text", "text": claudeCounterText}},
+		"claims no output": "Command failed with no output\n\n" + claudeCounterText,
+	} {
+		t.Run("failed_result_rejected/"+name, func(t *testing.T) {
+			block := makeResultBlock(errText, true, true)
+			block["content"] = content
+			var rf *RequestFault
+			require.ErrorAs(t, codec.verifyClaudeHistory(buildMessages(block), errHist, MaxFrame), &rf)
+			require.Equal(t, "result text", rf.Category)
+		})
+	}
+
 	okHist := makeHistory(false, "ok")
+
+	t.Run("ok_result_claimed_empty_rejected", func(t *testing.T) {
+		block := makeResultBlock("", false, nil)
+		require.ErrorIs(t, codec.verifyClaudeHistory(buildMessages(block), okHist, MaxFrame), ErrRequest)
+	})
 
 	t.Run("ok_result_without_is_error_accepted", func(t *testing.T) {
 		msgs := buildMessages(makeResultBlock("ok", false, nil))
@@ -598,6 +663,7 @@ func TestOrdinaryHostToolIsErrorPropagatesToReplyAndClaudeHistory(t *testing.T) 
 	}{
 		{name: "error_with_text", toolRes: ToolResult{Text: "not found", IsError: true}, wantErr: true},
 		{name: "error_empty_text", toolRes: ToolResult{Text: "", IsError: true}, wantErr: true},
+		{name: "success_empty_text", toolRes: ToolResult{}},
 		{name: "success_without_error", toolRes: ToolResult{Text: "found", IsError: false}, wantErr: false},
 		{name: "stop_with_is_error_omits_wire_is_error", toolRes: ToolResult{Text: "question", Stop: true, IsError: true}, wantStop: true},
 	} {
@@ -675,10 +741,7 @@ func TestOrdinaryHostToolIsErrorPropagatesToReplyAndClaudeHistory(t *testing.T) 
 			resultBlock := map[string]any{
 				"type":        "tool_result",
 				"tool_use_id": "toolu_1",
-				"content": []map[string]any{
-					{"type": "text", "text": bodyText + "\n"},
-					{"type": "text", "text": "<system-reminder>\n<total_tokens>1000 tokens left</total_tokens>\n</system-reminder>"},
-				},
+				"content":     claudeWireContent(bodyText, r2.IsError, claudeCodec.ToolName("lookup")),
 			}
 			if r2.IsError {
 				resultBlock["is_error"] = true
