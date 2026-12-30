@@ -1971,12 +1971,17 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 				CPUMillis:   500,
 				MemoryBytes: 128 << 20,
 				MaxPIDs:     16,
-				Timeout:     150 * time.Millisecond,
+				Timeout:     300 * time.Millisecond,
 			},
 		})
 		require.NoError(t, err)
 		execer.spec.RequireChildCgroup = true
-		execer.attachAtClone = attachFakeCgroup
+		execer.attachAtClone = func(cmd *exec.Cmd, cg *ChildCgroup) (func(), bool, error) {
+			// Remove memory.events deterministically before the program starts
+			// so slow Python startup cannot hit the timeout first.
+			require.NoError(t, os.Remove(memEvents))
+			return attachFakeCgroup(cmd, cg)
+		}
 		execer.createCgroup = func(_, _ string, _ ProgramLimits) (*ChildCgroup, error) {
 			return &ChildCgroup{
 				dir:       fakeCGDir,
@@ -1984,8 +1989,7 @@ func TestProgramResourceFailurePrecedesZeroExit(t *testing.T) {
 			}, nil
 		}
 
-		code := fmt.Sprintf("import os, time\nos.remove(%q)\ntime.sleep(5)\n", memEvents)
-		out := execer.Run(t.Context(), code)
+		out := execer.Run(t.Context(), "import time\ntime.sleep(5)\n")
 		require.False(t, out.OK)
 		require.True(t, out.ConfinementFailed, "timeout return must not bypass missing terminal OOM evidence validation: %+v", out)
 		require.NotEqual(t, string(ProgramFailureTimeout), out.FailureKind)

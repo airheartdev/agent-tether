@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1922,16 +1923,48 @@ func TestProgramGrantSchemaValidationDoesNotRecompileRegexOrBlockExitRevocation(
 	t.Run("precompiled_regex_across_many_values_stays_fast", func(t *testing.T) {
 		g := ProgramGrant{
 			Tools:    map[string]json.RawMessage{"lookup": schema},
-			MaxCalls: 2,
-			Timeout:  10 * time.Second,
+			MaxCalls: 4,
+			Timeout:  30 * time.Second,
 		}
 		now := time.Now().UTC()
 		ag := newActiveGrant("c1", "prog_1", g, now)
 
-		start := time.Now()
+		compiled := ag.tools["lookup"].schema.properties["tags"].items.pattern
+		require.NotNil(t, compiled, "schema regex must be precompiled when creating the active grant")
+
+		// Warm up once, then compare Authorize across count elements against the
+		// measured cost of compiling pattern count times on this same machine.
+		const sample = 100
 		require.NoError(t, ag.Authorize("lookup", payload, now))
-		elapsed := time.Since(start)
-		require.Less(t, elapsed, 250*time.Millisecond, "schema validation with precompiled regex must not recompile per value (took %v)", elapsed)
+		_, err := regexp.Compile(pattern)
+		require.NoError(t, err)
+
+		var minAuth, minCompile time.Duration
+		for i := range 3 {
+			start := time.Now()
+			require.NoError(t, ag.Authorize("lookup", payload, now))
+			authDur := time.Since(start)
+
+			start = time.Now()
+			for range sample {
+				_, err := regexp.Compile(pattern)
+				require.NoError(t, err)
+			}
+			compileDur := time.Since(start)
+
+			if i == 0 || authDur < minAuth {
+				minAuth = authDur
+			}
+			if i == 0 || compileDur < minCompile {
+				minCompile = compileDur
+			}
+		}
+		require.Same(t, compiled, ag.tools["lookup"].schema.properties["tags"].items.pattern)
+		projectedRecompile := minCompile * (count / sample)
+		// Recompiling per value would add the whole projected cost to the walk.
+		require.Less(t, minAuth, projectedRecompile,
+			"schema validation with precompiled regex must stay below per-value regex compilation cost (authorize=%v, projected %d compiles=%v)",
+			minAuth, count, projectedRecompile)
 	})
 
 	t.Run("exit_revocation_not_blocked_by_in_flight_validation", func(t *testing.T) {

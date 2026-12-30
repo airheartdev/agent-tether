@@ -191,7 +191,7 @@ func (r DelegatedRunc) Start(ctx context.Context, s Isolation) (Instance, error)
 	}
 	// One deadline covers the whole start-up: neither the image export nor the
 	// wait for the container outlives the lease or the box's own deadline.
-	startup, cancel := context.WithDeadline(ctx, dockerStartupDeadline(time.Now(), s.Lease, s.Deadline))
+	startup, cancel := dockerStartupContext(ctx, s.Lease, s.Deadline)
 	defer cancel()
 	if cause := context.Cause(startup); cause != nil {
 		return nil, sandboxStartError(startup, cause)

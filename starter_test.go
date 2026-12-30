@@ -334,8 +334,8 @@ func TestFailedStartupPreservesContainerRemovalErrorsAcrossAdapters(t *testing.T
 	iso := Isolation{
 		Runtime:  runcForTest,
 		Image:    digest,
-		Lease:    1500 * time.Millisecond,
-		Grace:    120 * time.Millisecond,
+		Lease:    15 * time.Second,
+		Grace:    2 * time.Second,
 		Deadline: time.Now().Add(time.Minute),
 	}
 

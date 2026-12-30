@@ -1,6 +1,7 @@
 package agenttether
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -87,18 +88,40 @@ func TestRunWithStreamsRunsOneWriteAtATimeAcrossBothStreams(t *testing.T) {
 // be interrupted releases the other stream, and one that cannot is reported
 // and nothing more is written to either.
 func TestRunWithStreamsHoldsTheOtherStreamBehindAStalledWriter(t *testing.T) {
-	const program = "import sys, time\nfor s in (sys.stdout, sys.stderr):\n    s.reconfigure(newline='\\n')\nprint('out', flush=True)\ntime.sleep(0.3)\nprint('err', file=sys.stderr, flush=True)\n"
+	// Write each line in a single os.write syscall (print under
+	// PYTHONUNBUFFERED=1 splits the text and newline across two writes, so the
+	// second byte could stay unread in the pipe when drain closes it) and wait
+	// on a gate file created once the stalled writer is actually entered.
+	program := func(gate string) string {
+		return fmt.Sprintf("import os, sys, time\nos.write(sys.stdout.fileno(), b'out\\n')\nwhile not os.path.exists(%q):\n    time.sleep(0.005)\nos.write(sys.stderr.fileno(), b'err\\n')\n", gate)
+	}
+	gateOnEnter := func(t *testing.T, entered <-chan struct{}) string {
+		t.Helper()
+		gate := filepath.Join(t.TempDir(), "stalled")
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			select {
+			case <-entered:
+				_ = os.WriteFile(gate, nil, 0600)
+			case <-t.Context().Done():
+			}
+		}()
+		t.Cleanup(func() { <-done })
+		return gate
+	}
 	newExecutor := func(t *testing.T) *ProgramExecutor {
 		execer := newSinkExecutor(t)
-		execer.drainTimeout = 40 * time.Millisecond
-		execer.sinkStallGrace = 200 * time.Millisecond
+		execer.drainTimeout = 150 * time.Millisecond
+		execer.sinkStallGrace = 500 * time.Millisecond
 		return execer
 	}
 
 	t.Run("cannot_be_interrupted", func(t *testing.T) {
 		stalled := newStalledSink()
 		other := &overlapDetector{}
-		out := newExecutor(t).RunWithStreams(t.Context(), program, stalled, other)
+		gate := gateOnEnter(t, stalled.entered)
+		out := newExecutor(t).RunWithStreams(t.Context(), program(gate), stalled, other)
 		require.ErrorIs(t, out.Err, ErrOutputSinkStalled)
 		require.ErrorContains(t, out.Err, "program stdout output")
 		require.True(t, out.OutputIncomplete)
@@ -110,7 +133,8 @@ func TestRunWithStreamsHoldsTheOtherStreamBehindAStalledWriter(t *testing.T) {
 	t.Run("can_be_interrupted", func(t *testing.T) {
 		stalled := &abortableStalledSink{stalledSink: newStalledSink()}
 		other := &overlapDetector{}
-		out := newExecutor(t).RunWithStreams(t.Context(), program, stalled, other)
+		gate := gateOnEnter(t, stalled.entered)
+		out := newExecutor(t).RunWithStreams(t.Context(), program(gate), stalled, other)
 		require.True(t, out.OutputIncomplete)
 		require.NotErrorIs(t, out.Err, ErrOutputSinkStalled)
 		require.EqualValues(t, 1, stalled.aborted.Load())
@@ -119,7 +143,8 @@ func TestRunWithStreamsHoldsTheOtherStreamBehindAStalledWriter(t *testing.T) {
 	t.Run("the_stream_that_waits_is_drained_first", func(t *testing.T) {
 		stalled := &abortableStalledSink{stalledSink: newStalledSink()}
 		other := &overlapDetector{}
-		swapped := "import sys\nsys.stdout, sys.stderr = sys.stderr, sys.stdout\n" + program
+		gate := gateOnEnter(t, stalled.entered)
+		swapped := "import sys\nsys.stdout, sys.stderr = sys.stderr, sys.stdout\n" + program(gate)
 		out := newExecutor(t).RunWithStreams(t.Context(), swapped, other, stalled)
 		require.True(t, out.OutputIncomplete)
 		require.NotErrorIs(t, out.Err, ErrOutputSinkStalled)

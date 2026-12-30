@@ -981,6 +981,18 @@ func TestStartupBoundedByEarliestLifetimeOrCeilingDeadline(t *testing.T) {
 		require.Equal(t, earlier, dockerStartupDeadline(now, 5*time.Second, earlier))
 		require.Equal(t, now.Add(5*time.Second), dockerStartupDeadline(now, 5*time.Second, later))
 	})
+
+	t.Run("docker_startup_keeps_the_ceiling_as_cause_when_both_end_together", func(t *testing.T) {
+		for range 200 {
+			ceiling := time.Now().Add(time.Millisecond)
+			run, stop := context.WithDeadlineCause(t.Context(), ceiling, ErrLeaseCeiling)
+			startup, cancel := dockerStartupContext(run, time.Minute, ceiling)
+			<-startup.Done()
+			require.ErrorIs(t, context.Cause(startup), ErrLeaseCeiling)
+			cancel()
+			stop()
+		}
+	})
 }
 
 type ignoringCtxStarter struct {

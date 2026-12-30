@@ -249,11 +249,43 @@ func TestLossyJSONNumbers(t *testing.T) {
 // A model chooses how many digits a number has, so checking one takes time in
 // proportion to its length.
 func TestLossyJSONNumberCheckIsLinear(t *testing.T) {
-	long := strings.Repeat("7", 4<<20)
-	start := time.Now()
-	require.True(t, hasLossyJSONNumber(json.RawMessage("1."+long)))
-	require.True(t, hasLossyJSONNumber(json.RawMessage("0."+strings.Repeat("0", 4<<20)+"1")))
-	require.Less(t, time.Since(start), 5*time.Second)
+	// Compare factor calls of size N against one call of size factor*N (same
+	// total bytes). Linear work has ratio ~1 regardless of machine speed or
+	// -race overhead; O(n^2) conversion or big.Rat GCD scales by ~factor (32x)
+	// and O(n^1.585) scales by ~7.6x.
+	const (
+		small  = 16 << 10
+		factor = 32
+		large  = small * factor
+	)
+	smallFrac := json.RawMessage("1." + strings.Repeat("7", small))
+	smallZero := json.RawMessage("0." + strings.Repeat("0", small) + "1")
+	largeFrac := json.RawMessage("1." + strings.Repeat("7", large))
+	largeZero := json.RawMessage("0." + strings.Repeat("0", large) + "1")
+
+	measure := func(reps int, a, b json.RawMessage) time.Duration {
+		start := time.Now()
+		for range reps {
+			require.True(t, hasLossyJSONNumber(a))
+			require.True(t, hasLossyJSONNumber(b))
+		}
+		return time.Since(start)
+	}
+	measure(1, smallFrac, smallZero)
+	var minSmall, minLarge time.Duration
+	for i := range 3 {
+		s := measure(factor, smallFrac, smallZero)
+		l := measure(1, largeFrac, largeZero)
+		if i == 0 || s < minSmall {
+			minSmall = s
+		}
+		if i == 0 || l < minLarge {
+			minLarge = l
+		}
+	}
+	require.Less(t, minLarge, 4*minSmall,
+		"%dx input should scale linearly (min %dx*%dB=%v, min 1x*%dB=%v)",
+		factor, factor, small, minSmall, large, minLarge)
 }
 
 // C5: a model callback that fails after the provider was called still reports

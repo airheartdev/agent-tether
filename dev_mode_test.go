@@ -2753,9 +2753,18 @@ type blockingDevWriter struct {
 	entered chan struct{}
 	release chan struct{}
 	once    sync.Once
+	armed   atomic.Bool
+	acks    chan struct{}
 }
 
 func (w *blockingDevWriter) Write(p []byte) (int, error) {
+	if w.acks != nil && !w.armed.Load() {
+		select {
+		case w.acks <- struct{}{}:
+		default:
+		}
+		return len(p), nil
+	}
 	w.once.Do(func() { close(w.entered) })
 	<-w.release
 	return len(p), nil
@@ -2823,6 +2832,11 @@ func main() {
 	case "infer":
 		go doInfer()
 		time.Sleep(30 * time.Second)
+	case "wait-infer":
+		if liveScan.Scan() {
+			go doInfer()
+		}
+		time.Sleep(60 * time.Second)
 	case "invalid-http":
 		go func() {
 			resp, err := (&http.Client{Timeout: 30 * time.Second}).Get(endpoint + "/v1/messages")
@@ -3154,17 +3168,18 @@ func main() {
 	})
 
 	t.Run("stalled-custom-non-closer-writer", func(t *testing.T) {
-		liveAddr, _, cliDead, sigs := startLiveness(t)
-		lease := 250 * time.Millisecond
+		liveAddr, liveConnCh, cliDead, sigs := startLiveness(t)
+		lease := time.Second
 		inR, inW := io.Pipe()
 		defer inW.Close()
 		bw := &blockingDevWriter{
 			entered: make(chan struct{}),
 			release: make(chan struct{}),
+			acks:    make(chan struct{}, 1),
 		}
 		defer close(bw.release)
 
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
@@ -3174,25 +3189,64 @@ func main() {
 				Image:    digest,
 				Lease:    lease,
 				Grace:    20 * time.Millisecond,
-				Deadline: time.Now().Add(10 * time.Second),
+				Deadline: time.Now().Add(30 * time.Second),
 			}, InsecureDevOptions{
 				ConfirmInsecureDev: true,
 				Executable:         bin,
-				Args:               []string{"infer", liveAddr},
+				Args:               []string{"wait-infer", liveAddr},
 				WarningWriter:      io.Discard,
 			})
 		}()
 
 		_, err := inW.Write(makeStart(digest, lease, time.Time{}))
 		require.NoError(t, err)
-		select {
-		case sig := <-sigs:
-			require.Equal(t, "alive", sig)
-		case <-time.After(5 * time.Second):
-			t.Fatal("CLI did not start")
+
+		hbSeq := 0
+		renew := func() error {
+			hbSeq++
+			if _, err := fmt.Fprintf(inW, `{"kind":"heartbeat","id":%d}`+"\n", hbSeq); err != nil {
+				return err
+			}
+			select {
+			case <-bw.acks:
+				return nil
+			case loopErr := <-done:
+				return fmt.Errorf("dev loop exited before ack (err=%v)", loopErr)
+			case <-time.After(5 * time.Second):
+				return errors.New("timed out waiting for heartbeat ack")
+			}
 		}
+
+		ticker := time.NewTicker(lease / 4)
+		defer ticker.Stop()
+		startupDeadline := time.After(15 * time.Second)
+		for {
+			select {
+			case sig := <-sigs:
+				require.Equal(t, "alive", sig)
+				goto cliAlive
+			case <-ticker.C:
+				if rerr := renew(); rerr != nil {
+					t.Fatalf("CLI did not start: %v", rerr)
+				}
+			case loopErr := <-done:
+				t.Fatalf("CLI did not start: dev loop exited before CLI connected (err=%v)", loopErr)
+			case <-startupDeadline:
+				t.Fatal("CLI did not start")
+			}
+		}
+	cliAlive:
+		ticker.Stop()
+		require.NoError(t, renew())
+		bw.armed.Store(true)
+		liveConn := <-liveConnCh
+		_, err = io.WriteString(liveConn, "go\n")
+		require.NoError(t, err)
+
 		select {
 		case <-bw.entered:
+		case loopErr := <-done:
+			t.Fatalf("dev loop exited before blocking writer was entered (err=%v)", loopErr)
 		case <-time.After(5 * time.Second):
 			t.Fatal("blocking writer was never entered")
 		}
@@ -3201,12 +3255,12 @@ func main() {
 		// the CLI and allow runDevLoop to finish cleanup without waiting on bw.release.
 		select {
 		case <-cliDead:
-		case <-time.After(1500 * time.Millisecond):
+		case <-time.After(lease + 3*time.Second):
 			t.Fatal("CLI stayed alive past lease expiry while non-Closer writer was blocked")
 		}
 		select {
 		case <-done:
-		case <-time.After(1500 * time.Millisecond):
+		case <-time.After(lease + 3*time.Second):
 			t.Fatal("runDevLoop stayed blocked past lease expiry while non-Closer writer was blocked")
 		}
 	})
@@ -3299,7 +3353,7 @@ func main() {
 
 	t.Run("stalled-mcp-tool-delivery-with-lease-shorter-than-deliver-timeout", func(t *testing.T) {
 		liveAddr, _, cliDead, sigs := startLiveness(t)
-		lease := 250 * time.Millisecond
+		lease := 400 * time.Millisecond
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		defer inW.Close()
@@ -3315,7 +3369,7 @@ func main() {
 		} else {
 			workDir = t.TempDir()
 		}
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
@@ -3326,7 +3380,7 @@ func main() {
 				Image:    digest,
 				Lease:    lease,
 				Grace:    20 * time.Millisecond,
-				Deadline: time.Now().Add(10 * time.Second),
+				Deadline: time.Now().Add(20 * time.Second),
 			}, InsecureDevOptions{
 				ConfirmInsecureDev: true,
 				Executable:         bin,
@@ -3335,20 +3389,89 @@ func main() {
 			})
 		}()
 
+		events := make(chan Event, 8)
+		acks := make(chan int, 16)
+		go func() {
+			defer close(events)
+			defer close(acks)
+			scan := bufio.NewScanner(outR)
+			for scan.Scan() {
+				var ev Event
+				if json.Unmarshal(scan.Bytes(), &ev) != nil {
+					return
+				}
+				if ev.Kind == "ack" {
+					acks <- ev.ID
+				} else {
+					events <- ev
+				}
+			}
+		}()
+
 		_, err := inW.Write(makeStart(digest, lease, time.Time{}))
 		require.NoError(t, err)
-		select {
-		case sig := <-sigs:
-			require.Equal(t, "alive", sig)
-		case <-time.After(5 * time.Second):
-			t.Fatal("CLI did not start")
+
+		hbSeq := 0
+		renew := func() error {
+			hbSeq++
+			if _, err := fmt.Fprintf(inW, `{"kind":"heartbeat","id":%d}`+"\n", hbSeq); err != nil {
+				return err
+			}
+			select {
+			case got, ok := <-acks:
+				if !ok {
+					return errors.New("output stream closed before heartbeat ack")
+				}
+				if got != hbSeq {
+					return fmt.Errorf("unexpected ack id %d (want %d)", got, hbSeq)
+				}
+				return nil
+			case loopErr := <-done:
+				return fmt.Errorf("dev loop exited before ack (err=%v)", loopErr)
+			case <-time.After(5 * time.Second):
+				return errors.New("timed out waiting for heartbeat ack")
+			}
 		}
 
-		scan := bufio.NewScanner(outR)
-		require.True(t, scan.Scan(), "expected infer event")
-		var ev Event
-		require.NoError(t, json.Unmarshal(scan.Bytes(), &ev))
-		require.Equal(t, "infer", ev.Kind)
+		ticker := time.NewTicker(lease / 4)
+		defer ticker.Stop()
+		startupDeadline := time.After(15 * time.Second)
+		for {
+			select {
+			case sig := <-sigs:
+				require.Equal(t, "alive", sig)
+				goto cliAlive
+			case <-ticker.C:
+				if rerr := renew(); rerr != nil {
+					t.Fatalf("CLI did not start: %v", rerr)
+				}
+			case loopErr := <-done:
+				t.Fatalf("CLI did not start: dev loop exited before CLI connected (err=%v)", loopErr)
+			case <-startupDeadline:
+				t.Fatal("CLI did not start")
+			}
+		}
+	cliAlive:
+
+		nextEvent := func(wantKind string) Event {
+			t.Helper()
+			for {
+				select {
+				case ev, ok := <-events:
+					require.True(t, ok, "expected %s event", wantKind)
+					require.Equal(t, wantKind, ev.Kind)
+					return ev
+				case <-ticker.C:
+					require.NoError(t, renew())
+				case loopErr := <-done:
+					t.Fatalf("dev loop exited before %s event (err=%v)", wantKind, loopErr)
+				case <-startupDeadline:
+					t.Fatalf("timed out waiting for %s event", wantKind)
+				}
+			}
+		}
+
+		ev := nextEvent("infer")
 
 		// Reply to infer so CLI proceeds to tool call.
 		replyRaw, err := json.Marshal(Response{Kind: "reply", ID: ev.ID, Body: json.RawMessage(`"ok"`)})
@@ -3356,16 +3479,12 @@ func main() {
 		_, err = inW.Write(append(replyRaw, '\n'))
 		require.NoError(t, err)
 
-		require.True(t, scan.Scan(), "expected tool event")
-		ev = Event{}
-		require.NoError(t, json.Unmarshal(scan.Bytes(), &ev))
-		require.Equal(t, "tool", ev.Kind)
+		ev = nextEvent("tool")
+		ticker.Stop()
 
 		// Renew lease then send a large (~220KB) tool reply while the CLI never reads
 		// from the tool socket, stalling conn.Write inside serveBoxTool + deliver().
-		_, err = io.WriteString(inW, `{"kind":"heartbeat","id":1}`+"\n")
-		require.NoError(t, err)
-		require.True(t, scan.Scan(), "expected ack #1")
+		require.NoError(t, renew())
 
 		bigBody, err := json.Marshal(strings.Repeat("x", 220*1024))
 		require.NoError(t, err)
@@ -3375,14 +3494,16 @@ func main() {
 		_, err = inW.Write(append(toolReplyRaw, '\n'))
 		require.NoError(t, err)
 
+		// Lease (400ms) is shorter than deliver's 1s timeout; CLI must be killed
+		// before deliver's timeout elapses.
 		select {
 		case <-cliDead:
-		case <-time.After(750 * time.Millisecond):
+		case <-time.After(950 * time.Millisecond):
 			t.Fatalf("CLI stayed alive %s past stalled MCP tool delivery (lease=%s)", time.Since(startedDeliver), lease)
 		}
 		select {
 		case <-done:
-		case <-time.After(750 * time.Millisecond):
+		case <-time.After(2 * time.Second):
 			t.Fatalf("runDevLoop stayed blocked %s past stalled MCP tool delivery (lease=%s)", time.Since(startedDeliver), lease)
 		}
 	})
@@ -3437,16 +3558,17 @@ func main() {
 	})
 
 	t.Run("insecure-dev-starter-end-to-end-stalled-reader", func(t *testing.T) {
-		liveAddr, _, cliDead, sigs := startLiveness(t)
+		liveAddr, liveConnCh, cliDead, sigs := startLiveness(t)
 		// InsecureDevStarter stages a fresh copy of Executable inside workDir.
 		// Copying a compiled amd64 Go binary onto a new path incurs fresh
 		// Rosetta translation and macOS first-exec verification inside the
 		// short lease window; exec'ing the already-warmed binary via a tiny
 		// launcher keeps staging and digest verification end-to-end without
 		// measuring unrelated binary re-translation inside the lease. macOS
-		// first-exec verification on the newly staged script can take more
-		// than two seconds on a busy machine, so give the lease headroom while
-		// keeping the deadline far ahead (30s) to prove lease expiry—not the
+		// first-exec verification on the newly staged script can take several
+		// seconds on a busy machine, so keep the lease alive with heartbeats
+		// until the CLI reports alive, then stop reading inst and trigger infer
+		// with the deadline far ahead (45s) to prove lease expiry—not the
 		// deadline—kills the CLI.
 		execPath := bin
 		execDigest := digest
@@ -3462,7 +3584,7 @@ func main() {
 		starter, err := NewInsecureDevStarter(InsecureDevOptions{
 			ConfirmInsecureDev: true,
 			Executable:         execPath,
-			Args:               []string{"infer", liveAddr},
+			Args:               []string{"wait-infer", liveAddr},
 			WarningWriter:      io.Discard,
 		})
 		require.NoError(t, err)
@@ -3471,7 +3593,7 @@ func main() {
 			Image:    execDigest,
 			Lease:    lease,
 			Grace:    20 * time.Millisecond,
-			Deadline: time.Now().Add(30 * time.Second),
+			Deadline: time.Now().Add(45 * time.Second),
 		})
 		require.NoError(t, err)
 		defer inst.Close()
@@ -3479,19 +3601,58 @@ func main() {
 		_, err = inst.Write(makeStart(execDigest, lease, time.Time{}))
 		require.NoError(t, err)
 		di := inst.(*devInstance)
-		select {
-		case sig := <-sigs:
-			require.Equal(t, "alive", sig)
-		case <-di.done:
-			t.Fatalf("CLI did not start: dev loop exited before CLI connected (cleanupErr=%v)", di.cleanupErr)
-		case <-time.After(lease + time.Second):
-			t.Fatal("CLI did not start")
+		ackReader := bufio.NewReader(inst)
+		hbSeq := 0
+		renew := func() error {
+			hbSeq++
+			if _, err := fmt.Fprintf(inst, `{"kind":"heartbeat","id":%d}`+"\n", hbSeq); err != nil {
+				return err
+			}
+			line, err := ackReader.ReadBytes('\n')
+			if err != nil {
+				return err
+			}
+			var ev Event
+			if err := json.Unmarshal(line, &ev); err != nil {
+				return err
+			}
+			if ev.Kind != "ack" || ev.ID != hbSeq {
+				return fmt.Errorf("unexpected ack frame %s", strings.TrimSpace(string(line)))
+			}
+			return nil
 		}
 
-		// Never read from inst (simulating a stalled host reader on io.Pipe).
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		startupDeadline := time.After(25 * time.Second)
+		for {
+			select {
+			case sig := <-sigs:
+				require.Equal(t, "alive", sig)
+				goto cliAlive
+			case <-ticker.C:
+				if rerr := renew(); rerr != nil {
+					t.Fatalf("CLI did not start: %v", rerr)
+				}
+			case <-di.done:
+				t.Fatalf("CLI did not start: dev loop exited before CLI connected (cleanupErr=%v)", di.cleanupErr)
+			case <-startupDeadline:
+				t.Fatal("CLI did not start")
+			}
+		}
+	cliAlive:
+		ticker.Stop()
+		require.NoError(t, renew())
+
+		// Stop reading from inst (simulating a stalled host reader on io.Pipe)
+		// before triggering the CLI's infer request.
+		liveConn := <-liveConnCh
+		_, err = io.WriteString(liveConn, "go\n")
+		require.NoError(t, err)
+
 		select {
 		case <-cliDead:
-		case <-time.After(lease + 2*time.Second):
+		case <-time.After(lease + 4*time.Second):
 			t.Fatal("InsecureDevStarter CLI stayed alive past lease expiry while host reader was stalled")
 		}
 		require.NoError(t, inst.Close())

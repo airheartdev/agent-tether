@@ -785,7 +785,7 @@ func TestHostRunMergedTelemetryDeadlineKeepsErrSandbox(t *testing.T) {
 				Config:  cfg,
 				Codec:   syntheticCodec{},
 				Starter: startFunc(func(ctx context.Context, s Isolation) (Instance, error) {
-					startup, stop := context.WithDeadline(ctx, dockerStartupDeadline(time.Now(), s.Lease, s.Deadline))
+					startup, stop := dockerStartupContext(ctx, s.Lease, s.Deadline)
 					defer stop()
 					close(started)
 					<-startup.Done()

@@ -351,7 +351,7 @@ func (starter Docker) Start(ctx context.Context, s Isolation) (Instance, error) 
 	}()
 	// Refuse before creating anything when the daemon cannot run the box
 	// with every isolation layer the spec asks for.
-	startup, cancel := context.WithDeadline(ctx, dockerStartupDeadline(time.Now(), s.Lease, s.Deadline))
+	startup, cancel := dockerStartupContext(ctx, s.Lease, s.Deadline)
 	defer cancel()
 	err = checkDaemonRuntime(startup, s.Runtime.Name(), func(ctx context.Context) ([]byte, error) {
 		return dockerRuntimes(ctx, socket, configDir)
@@ -493,6 +493,17 @@ func dockerStartupDeadline(now time.Time, lease time.Duration, deadline time.Tim
 		return deadline
 	}
 	return d
+}
+
+// dockerStartupContext bounds a start-up by dockerStartupDeadline. It sets no
+// timer of its own unless that ends before ctx does: with two timers for one
+// instant, which one fires first would decide the error's cause.
+func dockerStartupContext(ctx context.Context, lease time.Duration, deadline time.Time) (context.Context, context.CancelFunc) {
+	d := dockerStartupDeadline(time.Now(), lease, deadline)
+	if cur, ok := ctx.Deadline(); ok && !d.Before(cur) {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, d)
 }
 
 // workerArgs is the fixed docker CLI argument list for one box.
