@@ -4853,6 +4853,30 @@ func TestCleanupPoolSaturationNeverLeaksOtelSpanReservationsAndRecovers(t *testi
 	}
 	wg.Wait()
 
+	// On a slow machine a start can time out after the burst, which frees its
+	// place in the pool. Fill up again until attempts are refused in a row.
+	for refused := 0; refused < 50; {
+		before := blockerStarted.Load()
+		h := tether.Host{
+			Profile: tether.Profile{ID: "", Policy: digest, Runtime: tether.AdmittedRuntime{}, Config: shortCfg},
+			Telemetry: &cleanupBlockingTelemetry{
+				hookRelease:    hookRelease,
+				abandonRelease: abandonRelease,
+				started:        &blockerStarted,
+				abandoned:      &blockerAbandoned,
+			},
+		}
+		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+		_, runErr := h.Run(ctx, fixtureInput())
+		stop()
+		require.ErrorIs(t, runErr, tether.ErrConfig)
+		if blockerStarted.Load() == before {
+			refused++
+		} else {
+			refused = 0
+		}
+	}
+
 	// While hostTelemetryCleanupPool is saturated, run >1024 Host.Run attempts
 	// using real OTel Telemetry. Without pre-reserved cleanup capacity, these
 	// would start >1024 OTel spans, drop AbandonTelemetry, and permanently leak
