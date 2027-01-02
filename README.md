@@ -2,7 +2,7 @@
 
 **Tether any AI agent to your app, secured in a sandbox.**
 
-Use any provider. Control its tool calls. The agent runs in a container, and your API keys stay outside.
+Control how it works for your application. The agent runs in a container, and your API keys stay outside.
 
 > **Prerelease: v0.1.0-rc.4.** Don't use it in production yet, and don't give it production credentials. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor), and it has not been tested on a production server. See [limits](#limits).
 

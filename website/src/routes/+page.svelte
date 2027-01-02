@@ -10,7 +10,7 @@
 
 	const title = 'AgentTether: tether any AI agent to your app';
 	const description =
-		'Tether any AI agent to your app, secured in a sandbox. Use any provider. Control its tool calls.';
+		'Tether any AI agent to your app, secured in a sandbox. Control how it works for your application.';
 	const limits = [
 		['Your files', 'Any your account can open', 'None'],
 		['System files', 'Any your account can change', 'The container’s own, read-only'],
@@ -46,7 +46,7 @@
 	<div class="wrap grid hero">
 		<h1 class="wide">Tether any AI agent to your app, secured in a sandbox.</h1>
 		<div>
-			<p class="how">Use any provider. Control its tool calls.</p>
+			<p class="how">Control how it works for your application.</p>
 			<p class="go"><a class="button primary flow" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
 			<p class="small">Prerelease {data.release}. Not for production use yet.</p>
 		</div>
@@ -157,19 +157,34 @@
 		padding: 6px 14px;
 	}
 	.hero {
-		align-items: end;
-		padding-block: 48px;
+		padding-block: 56px;
+	}
+	/* Both sides start at the top of their letters and end on their last baseline. */
+	.hero > div {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+	}
+	h1,
+	.how {
+		text-box: trim-start cap alphabetic;
+	}
+	h1 {
+		text-box-trim: trim-both;
+	}
+	.hero .small {
+		text-box: trim-end cap alphabetic;
 	}
 	h1 {
 		max-width: 12.5em;
-		font-size: 50px;
+		font-size: 63px;
 		font-weight: 550;
 		line-height: 1.04;
 		letter-spacing: -0.035em;
 	}
 	.how {
 		max-width: 36em;
-		font-size: 20px;
+		font-size: 19px;
 		line-height: 1.4;
 	}
 	.go {
@@ -310,6 +325,11 @@
 		border-top: 1px solid var(--rule);
 		color: var(--sub);
 		font-size: 15px;
+	}
+	@media (max-width: 1000px) {
+		h1 {
+			font-size: 52px;
+		}
 	}
 	@media (max-width: 900px) {
 		nav {
