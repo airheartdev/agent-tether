@@ -194,6 +194,8 @@ Thinking qualification fails closed unless the profile has opted into thinking a
 
   On a failed session, the independent cause and `NotSent` evidence of an abandoned reply, and of a callback that returns after the owner exits, are merged into the returned `*AttemptError`; a fault reported as `Interrupted` stays on `LateFaults`, except that its `NotSent` evidence is merged too.
 
+  `Wait` returns at session end without waiting for callbacks, so it reports the evidence of a callback only once that callback has returned. `Shutdown` and `Terminate` await the completion fence, also on a session that has ended, and report all of it.
+
   Usage billed by a callback that returns after the owner exits is added to `Usage` and `CallUsage` exactly once.
 - **G9 terminal evidence on failures:** Both attempt (`Host.Run`) and session (`SessionHost`) supervisors populate `Result.Evidence`/`Result.Reason` (and `SessionResult.Evidence`/`SessionResult.Reason`) from validated `cli_exit`, `oom`, and `exited` frames before returning terminal errors.
 - **Bounded public `request_error` messages and host-side cause retention:** Verification failures map to static per-category public messages (`PublicFaultMessage`) rather than forwarding `err.Error()`, and `SessionCallbackError.PublicMessage` is explicitly opt-in, bounded (`<= MaxPublicErrorMessage`, 256 bytes), and single-line printable (enforced in both `DecodeResponseWithLimit` and the runner). Internal verification and callback causes stay host-side in bounded `SessionResult.RequestErrors`.

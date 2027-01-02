@@ -1202,7 +1202,10 @@ func TestSessionToolClaimMismatchWithParallelCalls(t *testing.T) {
 		require.Equal(t, "tool", ref.Category)
 		send(t, conn, `{"kind":"failure","reason":"refused"}`)
 
-		res, err := sess.Wait()
+		// Wait does not wait for the cancelled callback, so Shutdown collects it.
+		_, waitErr := sess.Wait()
+		require.ErrorIs(t, waitErr, ErrTool)
+		res, err := sess.Shutdown(t.Context(), ShutdownNoLongerNeeded)
 		require.ErrorIs(t, err, ErrTool)
 		require.Equal(t, ErrorCodeToolRefused, ErrorCodeOf(err))
 		var ce *ToolClaimError

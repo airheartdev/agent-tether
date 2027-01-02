@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`Wait` is documented as not waiting for callbacks.** A callback that is still running when the session ends can be missing from the error and usage `Wait` returns. Call `Shutdown` afterwards for the complete result. The behaviour has not changed.
+
 ## v0.1.0-rc.4
 
 A release candidate. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** gVisor (`runsc`) is the default runtime, so test it on your own host first. No release is supported for production use, and no independent security review has been done.
