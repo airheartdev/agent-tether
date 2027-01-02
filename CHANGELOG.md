@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+## v0.1.0-rc.5
+
+A release candidate, with the same behaviour as v0.1.0-rc.4. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** No release is supported for production use, and no independent security review has been done. What is supported, and the known limitation with Codex, are as in v0.1.0-rc.4.
+
+- **A release has the `agent-tether` command,** for macOS and Linux on `arm64` and `amd64`, so a program that uses its service does not need Go. `release.yml` builds it on two systems, compares the bytes, starts it, and attests it as it does the runner. `scripts/build-command.sh` builds the same file.
 - **`Wait` is documented as not waiting for callbacks.** A callback that is still running when the session ends can be missing from the error and usage `Wait` returns. Call `Shutdown` afterwards for the complete result. The behaviour has not changed.
+- Tests that failed on a slow machine are steadier.
 
 ## v0.1.0-rc.4
 

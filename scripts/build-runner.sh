@@ -16,20 +16,5 @@ case "$arch" in
   *) echo "Unsupported arch: $arch (expected arm64 or amd64)." >&2; exit 2 ;;
 esac
 mkdir -p "$(dirname "$out")"
-(
-  cd "$root"
-  env -u GOCACHEPROG -u CC -u CXX -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_FFLAGS -u CGO_LDFLAGS \
-    CGO_ENABLED=0 \
-    GOOS=linux \
-    GOARCH="$arch" \
-    GOAMD64=v1 \
-    GOARM64=v8.0 \
-    GOFLAGS= \
-    GOEXPERIMENT= \
-    GOWORK=off \
-    GOFIPS140=off \
-    GOTOOLCHAIN=local \
-    GOENV=off \
-    go build -trimpath -buildvcs=false -mod=readonly -ldflags="-s -w -buildid=" -o "$out" ./cmd/agent-tether-runner
-)
+build_static linux "$arch" ./cmd/agent-tether-runner "$out"
 sha256_file "$out"

@@ -74,6 +74,21 @@ func codeSession(t *testing.T, in Input, policyLocalTools []string, cm *CodeMode
 	return nil, nil, nil
 }
 
+// nextReply returns the host's next frame that is not a heartbeat, and answers
+// the heartbeats before it. The host may send one between any two replies.
+func nextReply(t *testing.T, conn net.Conn, dec *json.Decoder) Response {
+	t.Helper()
+	for {
+		var r Response
+		require.NoError(t, dec.Decode(&r))
+		if r.Kind != "heartbeat" {
+			return r
+		}
+		ack, _ := json.Marshal(Event{Kind: "ack", ID: r.ID})
+		send(t, conn, string(ack))
+	}
+}
+
 // E1. Policy-approved local tools execute inside the sandbox and emit audit frames
 // that reach both the audit hook and the event stream.
 func TestLocalToolApprovedAndAudited(t *testing.T) {

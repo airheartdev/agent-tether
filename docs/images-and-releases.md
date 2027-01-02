@@ -20,6 +20,8 @@ What a release publishes and the settings it needs are in the [release checklist
 
 A release is the Go module at its tag and, from `.github/workflows/release.yml`, a static runner binary for `linux/arm64` and `linux/amd64`. **It has no container images.** They would contain vendor CLIs that may not be redistributed ([vendor terms](vendor-terms.md)), so you build them yourself with `make image` and keep them in your own infrastructure.
 
+A release also has the `agent-tether` command for macOS and Linux, on `arm64` and `amd64`, so a program that uses its [service](service-and-clients.md) does not need Go. `scripts/build-command.sh` builds the same file.
+
 Build reproducible static Linux runners with `scripts/build-runner.sh <arm64|amd64>`. On semver release tags (`v*`), the release workflow builds each runner twice and compares the results, generates an SPDX 2.3 JSON SBOM with Syft, and creates GitHub SLSA provenance (`actions/attest-build-provenance`) and SBOM (`actions/attest-sbom`) attestations.
 
 Each release artifact (`agent-tether-release-linux-<arch>`) holds the runner binary, its SPDX SBOM, its license texts and `SHA256SUMS-linux-<arch>.txt`. Verify a downloaded one from a checkout you trust (shown for `amd64`):
@@ -28,13 +30,13 @@ Each release artifact (`agent-tether-release-linux-<arch>`) holds the runner bin
 (cd release-amd64 && sha256sum -c SHA256SUMS-linux-amd64.txt)
 bash scripts/verify-release.sh \
   --repo airheartdev/agent-tether \
-  --release-tag v0.1.0-rc.4 \
+  --release-tag v0.1.0-rc.5 \
   --binary release-amd64/agent-tether-runner-linux-amd64
 
 # Equivalent standard command:
 gh attestation verify release-amd64/agent-tether-runner-linux-amd64 \
   --repo airheartdev/agent-tether \
-  --cert-identity "https://github.com/airheartdev/agent-tether/.github/workflows/release.yml@refs/tags/v0.1.0-rc.4" \
+  --cert-identity "https://github.com/airheartdev/agent-tether/.github/workflows/release.yml@refs/tags/v0.1.0-rc.5" \
   --cert-oidc-issuer "https://token.actions.githubusercontent.com"
 ```
 

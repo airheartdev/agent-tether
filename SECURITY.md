@@ -1,6 +1,6 @@
 # Security policy
 
-AgentTether is under development. No release is supported for production use, and `v0.1.0-rc.4` has been tested only on GitHub's hosted runners and developer machines, not on a production server.
+AgentTether is under development. No release is supported for production use, and `v0.1.0-rc.5` has been tested only on GitHub's hosted runners and developer machines, not on a production server.
 
 Report security concerns privately to the repository owners. Use the repository's private vulnerability reporting form when available. Do not open a public issue or attach live credentials, personal data, provider requests or private logs.
 

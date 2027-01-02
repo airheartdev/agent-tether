@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-tether"
-version = "0.1.0rc4"
+version = "0.1.0rc5"
 description = "Official Python client for the AgentTether C1 Unix-socket HTTP+JSON service."
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }

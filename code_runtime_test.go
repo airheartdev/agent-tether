@@ -1000,15 +1000,13 @@ func TestSameAttemptMultiFailureRecovery(t *testing.T) {
 		inf, _ := json.Marshal(Event{Kind: "infer", ID: nextID, Route: "inference", Query: "none", Body: json.RawMessage(`{"valid":true}`)})
 		nextID++
 		send(t, conn, string(inf))
-		var ri Response
-		require.NoError(t, dec.Decode(&ri))
+		_ = nextReply(t, conn, dec)
 
 		args, _ := json.Marshal(map[string]string{"code": code})
 		tf, _ := json.Marshal(Event{Kind: "tool", ID: nextID, Name: LocalToolExecPython, Body: args})
 		nextID++
 		send(t, conn, string(tf))
-		var rt Response
-		require.NoError(t, dec.Decode(&rt))
+		rt := nextReply(t, conn, dec)
 		require.True(t, rt.Local)
 
 		var spec LocalExecSpec
@@ -1037,15 +1035,13 @@ func TestSameAttemptMultiFailureRecovery(t *testing.T) {
 		af, _ := json.Marshal(Event{Kind: "local_audit", ID: nextID, Name: LocalToolExecPython, Body: ab})
 		nextID++
 		send(t, conn, string(af))
-		var ra Response
-		require.NoError(t, dec.Decode(&ra))
+		ra := nextReply(t, conn, dec)
 		require.Equal(t, i < 2, ra.IsError)
 	}
 
 	infFinal, _ := json.Marshal(Event{Kind: "infer", ID: nextID, Route: "inference", Query: "none", Body: json.RawMessage(`{"valid":true}`)})
 	send(t, conn, string(infFinal))
-	var rf Response
-	require.NoError(t, dec.Decode(&rf))
+	rf := nextReply(t, conn, dec)
 	require.True(t, rf.Final)
 	send(t, conn, exitFrame)
 

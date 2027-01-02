@@ -115,3 +115,27 @@ validate_oci_digest_push_ref() {
     return 2
   fi
 }
+
+# build_static GOOS GOARCH PACKAGE OUT builds a release binary of this checkout
+# whose bytes depend only on the source and the Go version. OUT must be absolute.
+# The calling script sets root.
+# shellcheck disable=SC2154
+build_static() {
+  local goos=$1 goarch=$2 package=$3 out=$4
+  (
+    cd "$root"
+    env -u GOCACHEPROG -u CC -u CXX -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_FFLAGS -u CGO_LDFLAGS \
+      CGO_ENABLED=0 \
+      GOOS="$goos" \
+      GOARCH="$goarch" \
+      GOAMD64=v1 \
+      GOARM64=v8.0 \
+      GOFLAGS= \
+      GOEXPERIMENT= \
+      GOWORK=off \
+      GOFIPS140=off \
+      GOTOOLCHAIN=local \
+      GOENV=off \
+      go build -trimpath -buildvcs=false -mod=readonly -ldflags="-s -w -buildid=" -o "$out" "$package"
+  )
+}

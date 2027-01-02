@@ -4,7 +4,7 @@
 
 Control how it works for your application. The agent runs in a container, and your API keys stay outside.
 
-> **Prerelease: v0.1.0-rc.4.** See [limits](#limits).
+> **Prerelease: v0.1.0-rc.5.** See [limits](#limits).
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 You need Docker, Go 1.26.12 or later, Bash, curl, OpenSSL, Python 3 and tar, on Linux or macOS. Get the source and build the Claude Code image:
 
 ```sh
-git clone --branch v0.1.0-rc.4 https://github.com/airheartdev/agent-tether
+git clone --branch v0.1.0-rc.5 https://github.com/airheartdev/agent-tether
 cd agent-tether
 TETHER_IMAGE_claude=$(make image PROFILE=claude)
 go install ./cmd/agent-tether
@@ -64,7 +64,7 @@ One function sends each model call to your provider. The other runs each tool, o
 ### Go
 
 ```sh
-go get github.com/airheartdev/agent-tether@v0.1.0-rc.4
+go get github.com/airheartdev/agent-tether@v0.1.0-rc.5
 ```
 
 ```go

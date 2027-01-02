@@ -1,6 +1,6 @@
 # Release checklist
 
-What a release is, what has to be set up before the first one, and how a consumer checks it. The release workflow is `.github/workflows/release.yml`. It has never run for a tag: `v0.1.0-rc.3` was tagged before the workflow existed.
+What a release is, what has to be set up before the first one, and how a consumer checks it. The release workflow is `.github/workflows/release.yml`. It first ran for a tag at `v0.1.0-rc.4`; `v0.1.0-rc.3` was tagged before the workflow existed.
 
 ## What pushing a `v*` tag publishes
 
@@ -10,11 +10,12 @@ A tag that is not valid SemVer (`vMAJOR.MINOR.PATCH`, with an optional prereleas
 |---|---|---|
 | The Go module | The tag itself | Everyone |
 | The static runner binary for `linux/arm64` and `linux/amd64`, its SPDX SBOM, its license texts and `SHA256SUMS-linux-<arch>.txt` | Workflow artifact `agent-tether-release-linux-<arch>`, kept for 90 days | Any signed-in GitHub user |
-| SLSA provenance and an SBOM attestation for each runner | GitHub attestations and the public Sigstore log | Everyone. The log entry is permanent and names the repository and the tag |
+| The `agent-tether` command for `darwin` and `linux`, each `arm64` and `amd64`, with its SBOM, license texts and checksums | Workflow artifact `agent-tether-release-command-<os>-<arch>`, kept for 90 days | Any signed-in GitHub user |
+| SLSA provenance and an SBOM attestation for each runner and each command | GitHub attestations and the public Sigstore log | Everyone. The log entry is permanent and names the repository and the tag |
 
 The Go module proxy keeps a fetched version for good, so a tag must never be moved or reused.
 
-**No container image is published.** The images contain vendor CLIs that may not be redistributed ([vendor-terms.md](vendor-terms.md)), so users build them. The workflow also does not create a GitHub Release, a build of the `agent-tether` command, or an npm or PyPI package of the clients. After 90 days the runner binary is gone unless somebody attaches it to a GitHub Release.
+**No container image is published.** The images contain vendor CLIs that may not be redistributed ([vendor-terms.md](vendor-terms.md)), so users build them. The workflow also does not create a GitHub Release, or an npm or PyPI package of the clients. After 90 days the binaries are gone unless somebody attaches them to a GitHub Release.
 
 ## Repository settings
 
@@ -39,10 +40,10 @@ The published `main` shares no commit with the development history. A release is
 
 ## After the tag
 
-1. Both matrix jobs have to be green. They publish independently, so one architecture can be out while the other failed.
+1. Every job has to be green. The command is built on macOS and on Linux, and a difference of one byte fails its job. The jobs of one matrix publish independently, so one platform can be out while another failed.
 2. Verify the release as a consumer, from another machine (below).
-3. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version. `website/www` redirects `www.agenttether.dev` there and needs a deploy only when it changes.
-4. If the runner binary should outlive the 90 days, attach it and its checksums to a GitHub Release.
+3. Attach the runners, the commands, and their SBOMs, license texts and checksums to a GitHub Release, so that they outlive the 90 days. Programs that install the command download it from there.
+4. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version. `website/www` redirects `www.agenttether.dev` there and needs a deploy only when it changes.
 
 A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod` and publish a new version.
 
@@ -51,7 +52,7 @@ A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod
 Needs `gh` (signed in). Use the scripts of a checkout you trust.
 
 ```sh
-TAG=v0.1.0-rc.4; ARCH=amd64
+TAG=v0.1.0-rc.5; ARCH=amd64
 gh run list --repo airheartdev/agent-tether --workflow release.yml --branch "$TAG"
 gh run download <run-id> --repo airheartdev/agent-tether \
   --name "agent-tether-release-linux-$ARCH" --dir "release-$ARCH"

@@ -17,7 +17,7 @@ Native Windows isn't supported for now.
 Get the source at the release tag:
 
 ```sh
-git clone --branch v0.1.0-rc.4 \
+git clone --branch v0.1.0-rc.5 \
   https://github.com/airheartdev/agent-tether
 cd agent-tether
 ```

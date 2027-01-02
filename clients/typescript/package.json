@@ -1,6 +1,6 @@
 {
   "name": "@airheartdev/agent-tether",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "description": "Official TypeScript client for the AgentTether C1 Unix-socket HTTP+JSON service.",
   "license": "Apache-2.0",
   "type": "module",

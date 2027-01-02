@@ -491,18 +491,7 @@ func TestProgramGrantTimeoutCancelsInFlightHostToolCallback(t *testing.T) {
 	}
 
 	conn, dec, done := codeSession(t, in, []string{LocalToolExecPython}, cm, model, tool, &grant{})
-	readReply := func() Response {
-		for {
-			var r Response
-			require.NoError(t, dec.Decode(&r))
-			if r.Kind == "heartbeat" {
-				ack, _ := json.Marshal(Event{Kind: "ack", ID: r.ID})
-				send(t, conn, string(ack))
-				continue
-			}
-			return r
-		}
-	}
+	readReply := func() Response { return nextReply(t, conn, dec) }
 	send(t, conn, inferFrame)
 	_ = readReply()
 	send(t, conn, `{"kind":"tool","id":2,"name":"exec_python","body":{"code":"pass"}}`)
