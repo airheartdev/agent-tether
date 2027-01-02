@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A release has the `agent-tether` command,** for macOS and Linux on `arm64` and `amd64`, so a program that uses its service does not need Go. `release.yml` builds it on two systems, compares the bytes, starts it, and attests it as it does the runner. `scripts/build-command.sh` builds the same file.
+
 ## v0.1.0-rc.4
 
 A release candidate. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** gVisor (`runsc`) is the default runtime, so test it on your own host first. No release is supported for production use, and the independent security review is still pending.

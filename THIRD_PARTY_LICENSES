@@ -1,8 +1,8 @@
-Third-party software in the agent-tether-runner binary
-======================================================
+Third-party software in the release binaries
+============================================
 
-The runner is a static Go binary. Besides AgentTether itself (see LICENSE and
-NOTICE) it contains the Go standard library and runtime, github.com/google/uuid
+agent-tether-runner and agent-tether are static Go binaries. Besides AgentTether
+itself (see LICENSE and NOTICE) they contain the Go standard library and runtime, github.com/google/uuid
 and golang.org/x/sys. Their licenses follow.
 
 The Go standard library and runtime

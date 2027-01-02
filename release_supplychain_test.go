@@ -1541,12 +1541,12 @@ func TestOCIImageBuildReproducible(t *testing.T) {
 	}
 }
 
-// THIRD_PARTY_LICENSES goes out with the runner binary, so it has to name every
-// module the binary contains.
-func TestThirdPartyLicensesCoverRunnerModules(t *testing.T) {
+// THIRD_PARTY_LICENSES goes out with the release binaries, so it has to name every
+// module they contain.
+func TestThirdPartyLicensesCoverReleaseModules(t *testing.T) {
 	notices, err := os.ReadFile("THIRD_PARTY_LICENSES")
 	require.NoError(t, err)
-	cmd := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}", "./cmd/agent-tether-runner")
+	cmd := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}", "./cmd/agent-tether-runner", "./cmd/agent-tether")
 	cmd.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0")
 	out, err := cmd.Output()
 	require.NoError(t, err)
