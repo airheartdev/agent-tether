@@ -44,7 +44,7 @@ test('an unsafe link fails', async () => {
 });
 test('raw HTML is shown as text', async () => {
 	const out = await html('a <b>c</b>\n\n<script>alert(1)</script>\n\n```html\n<script>\n```\n\n| <i>x</i> |\n|---|\n| <img src=x> |');
-	expect(out).not.toMatch(/<(script|b|i|img)[ >]/i);
+	for (const tag of ['<script', '<b>', '<i>', '<img']) expect(out.toLowerCase()).not.toContain(tag);
 	expect(out).toContain('&#60;script&#62;');
 });
 test('code is colored with classes, never with style attributes', async () => {
