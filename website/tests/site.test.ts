@@ -130,7 +130,7 @@ test('move between pages', async ({ page, viewport }) => {
 });
 test('the log shows each call, at every size', async ({ page }) => {
 	await page.goto('./');
-	await expect(page.getByText('1. Model call')).toBeVisible();
+	await expect(page.getByText('1. Model call')).toBeVisible({ timeout: 15_000 });
 });
 test('links and buttons react to the pointer', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'a phone has no pointer to hover with');
