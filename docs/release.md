@@ -41,7 +41,7 @@ The published `main` shares no commit with the development history. A release is
 
 1. Both matrix jobs have to be green. They publish independently, so one architecture can be out while the other failed.
 2. Verify the release as a consumer, from another machine (below).
-3. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version.
+3. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version. `website/www` redirects `www.agenttether.dev` there and needs a deploy only when it changes.
 4. If the runner binary should outlive the 90 days, attach it and its checksums to a GitHub Release.
 
 A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod` and publish a new version.
