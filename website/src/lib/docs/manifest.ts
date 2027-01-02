@@ -40,7 +40,7 @@ export const manifest: ManifestGroup[] = [
 		docs: [
 			doc('security', 'Security policy', 'What is promised, and how to report a problem.', 'SECURITY.md'),
 			doc('threat-model', 'Threat model', 'What the sandbox stops and what it does not.'),
-			doc('security-review', 'Review packet', 'Where an outside reviewer should start.', 'SECURITY-REVIEW.md')
+			doc('security-review', 'Review packet', 'What to check in a security review.', 'SECURITY-REVIEW.md')
 		]
 	},
 	{

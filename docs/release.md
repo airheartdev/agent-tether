@@ -38,7 +38,7 @@ No signing key or repository secret is needed.
 
 The published `main` shares no commit with the development history. A release is one new commit on top of the published `main` that holds the whole release tree; the development history is not published.
 
-`v1.0.0` waits for the independent security review ([SECURITY-REVIEW.md](../SECURITY-REVIEW.md)).
+`v1.0.0` waits for an independent security review, which is not scheduled ([SECURITY-REVIEW.md](../SECURITY-REVIEW.md)).
 
 ## After the tag
 
@@ -77,4 +77,4 @@ Always pass `--release-tag`: it requires a certificate issued to `release.yml` a
 | Native Windows | Unsupported and not checked in CI. The Docker starter refuses it |
 | The box (runner and images) | `linux/arm64` and `linux/amd64`; code mode needs `runc` and is `linux/arm64` only (`ErrCodeModeArch` otherwise) |
 
-No release is supported for production use yet ([SECURITY.md](../SECURITY.md)). The profiles have been exercised only with synthetic callbacks, so the README's warning not to use production credentials still holds.
+No release is supported for production use yet ([SECURITY.md](../SECURITY.md)). The profiles have been exercised only with synthetic callbacks.

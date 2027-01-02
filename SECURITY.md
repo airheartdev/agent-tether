@@ -175,7 +175,7 @@ Custom codecs still cannot supply provider input: `exchangeLoop.infer` passes on
 
 - **Production guide:** gVisor (`runsc` with `--oci-seccomp`) is the production default and is required in production; see [Production runtime default (F4)](#production-runtime-default-f4) and the [gVisor production guide](docs/production-gvisor.md). `runc` runs only with the explicit `-allow-runc` / `AllowRunc` opt-out.
 - **Continuous fuzzing:** `bash scripts/fuzz.sh` runs every `Fuzz*` target in the `fuzz` job of `.github/workflows/verify.yml`, including the Claude and Codex wire codec verifiers and response encoders (`FuzzWireCodecClaude`, `FuzzWireCodecCodex`, `FuzzWireCodecClaudeEncode`, `FuzzWireCodecCodexEncode`).
-- **Outside security review:** the review packet is [SECURITY-REVIEW.md](SECURITY-REVIEW.md). The independent external review is pending and blocks `v1.0.0` until its findings are fixed or published.
+- **Outside security review:** the review packet is [SECURITY-REVIEW.md](SECURITY-REVIEW.md). No independent security review has been done, and none is scheduled. Today's release rule still requires one before `v1.0.0`.
 
 ## Threat model and vendor terms guidance (F5)
 

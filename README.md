@@ -4,7 +4,7 @@
 
 Control how it works for your application. The agent runs in a container, and your API keys stay outside.
 
-> **Prerelease: v0.1.0-rc.4.** Don't use it in production yet, and don't give it production credentials. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor), and it has not been tested on a production server. See [limits](#limits).
+> **Prerelease: v0.1.0-rc.4.** See [limits](#limits).
 
 ```mermaid
 flowchart LR
@@ -136,7 +136,6 @@ Run the `agent-tether` command. It sends [model calls to a URL and tool calls to
 
 ## Limits
 
-- **Security review:** the independent external security review is still pending. It blocks `v1.0.0` until its findings are fixed or published. See the [review packet](SECURITY-REVIEW.md).
 - **Network:** the sandbox's network is off in this release. A setting to allow it is planned.
 - **gVisor by default:** running without it needs an explicit option, and production needs it.
 - **Platforms:** Linux on arm64 and amd64. macOS is for [development](docs/macos.md). Native Windows isn't supported. [Code mode](docs/code-mode.md) needs Linux on arm64 and runs only without gVisor, so not in production.

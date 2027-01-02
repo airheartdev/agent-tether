@@ -319,7 +319,7 @@
 	}
 
 	.log {
-		padding-top: 56px;
+		padding-top: 64px;
 	}
 	.pause {
 		padding: 0;
@@ -343,8 +343,9 @@
 		}
 	}
 	h2 {
-		margin-bottom: 12px;
-		font-size: 23px;
+		margin-bottom: 14px;
+		font-size: 26px;
+		text-box: trim-start cap alphabetic;
 	}
 	.controls {
 		display: flex;

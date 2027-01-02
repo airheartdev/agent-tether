@@ -48,13 +48,13 @@
 		<div>
 			<p class="how">Control how it works for your application.</p>
 			<p class="go"><a class="button primary flow" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
-			<p class="small">Prerelease {data.release}. Not for production use yet.</p>
+			<p class="small">Prerelease {data.release}</p>
 		</div>
 	</div>
 
 	<LiveRun />
 
-	<section class="wrap grid code-sample" aria-labelledby="app">
+	<section class="wrap grid pair code-sample" aria-labelledby="app">
 		<div>
 			<h2 id="app">Add it to your app</h2>
 			<p>One function sends each model call to your provider. The other runs each tool, or refuses it.</p>
@@ -74,9 +74,21 @@
 				<div class={['code', language]}><pre tabindex="0" aria-label="{language} example"><code>{@html html}</code></pre><button class="copy" type="button" hidden>Copy</button></div>
 			{/each}
 		</div>
+		<div class="points">
+			<div>
+				<h3>Use any provider</h3>
+				<p>Keep the agent you know and choose the model behind it, from any provider or your own server.</p>
+				<p class="small"><a href={docPath('sessions')}>Check the reply format for long sessions</a></p>
+			</div>
+			<div>
+				<h3>Monitor and control tool calls</h3>
+				<p>Each tool request waits for your code. Log it, run it, or refuse it and tell the agent why.</p>
+				<p class="small"><a href={docPath('code-mode')}>Tools inside the sandbox are off until you turn them on</a></p>
+			</div>
+		</div>
 	</section>
 
-	<section class="wrap grid reach" aria-labelledby="reach">
+	<section class="wrap grid pair reach" aria-labelledby="reach">
 		<div>
 			<h2 id="reach">Limit what an agent can reach</h2>
 			<p>A bad command can only do damage where it runs. AgentTether runs the agent in a locked-down container, away from your files and the rest of your machine.</p>
@@ -93,43 +105,29 @@
 				</tbody>
 			</table>
 		</div>
+		<div class="points">
+			<div>
+				<h3>Keep API keys away from agents</h3>
+				<p>An agent that holds your key can leak it. Here it gets a placeholder. Your code keeps the real key and makes the call.</p>
+				<p class="small"><a href={docPath('how-it-works')}>See how it works</a></p>
+			</div>
+		</div>
 	</section>
 
-	<div class="wrap grid features">
-		<section>
-			<h2>Keep API keys away from agents</h2>
-			<p>An agent that holds your key can leak it. Here it gets a placeholder. Your code keeps the real key and makes the call.</p>
-			<p class="small"><a href={docPath('how-it-works')}>See how it works</a></p>
-		</section>
-		<section>
-			<h2>Use any provider</h2>
-			<p>Keep the agent you know and choose the model behind it, from any provider or your own server.</p>
-			<p class="small"><a href={docPath('sessions')}>Check the reply format for long sessions</a></p>
-		</section>
-		<section>
-			<h2>Monitor and control tool calls</h2>
-			<p>Each tool request waits for your code. Log it, run it, or refuse it and tell the agent why.</p>
-			<p class="small"><a href={docPath('code-mode')}>Tools inside the sandbox are off until you turn them on</a></p>
-		</section>
-	</div>
-
-	<div class="wrap grid try">
-		<section class="wide">
-			<h2>Test it out</h2>
-			<p>Build the image, then run one attempt with a stand-in model.</p>
-			<div class="code">
+	<section class="try" aria-labelledby="try">
+		<div class="wrap grid">
+			<div>
+				<h2 id="try">Test it out</h2>
+				<p>Build the image, then run one attempt with a stand-in model.</p>
+				<a class="button primary" href="{docPath('quickstart')}#start-the-stand-in-model">Run one attempt</a>
+			</div>
+			<div class="code wide">
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<pre tabindex="0"><code>{data.commands}</code></pre>
 				<button class="copy" type="button" hidden>Copy</button>
 			</div>
-			<a class="button primary" href="{docPath('quickstart')}#start-the-stand-in-model">Run one attempt</a>
-		</section>
-		<section>
-			<h2>This is a prerelease</h2>
-			<p>Don’t use it in production yet. It hasn’t been tested on a production server, and an independent security review is still to come. The sandbox’s network is off in this release; a setting to allow it is planned.</p>
-			<p class="small"><a href={docPath('threat-model')}>Read the threat model</a></p>
-		</section>
-	</div>
+		</div>
+	</section>
 </main>
 
 <footer class="wrap">
@@ -157,7 +155,7 @@
 		padding: 6px 14px;
 	}
 	.hero {
-		padding-block: 56px;
+		padding-block: 64px;
 	}
 	/* Both sides start at the top of their letters and end on their last baseline. */
 	.hero > div {
@@ -199,23 +197,36 @@
 		color: var(--sub);
 		font-size: 15px;
 	}
-	.features {
-		row-gap: 0;
-		padding-top: var(--section);
-	}
-	/* Text and links line up across the three, however long each heading is. */
-	.features section {
-		display: grid;
-		grid-row: span 3;
-		grid-template-rows: subgrid;
-	}
 	h2 {
-		margin-bottom: 12px;
-		font-size: 23px;
+		margin-bottom: 14px;
+		font-size: 26px;
+		/* The letters start level with the top of the box beside them. */
+		text-box: trim-start cap alphabetic;
 	}
-	.reach,
-	.code-sample {
+	h3 {
+		margin-bottom: 6px;
+		font-size: 17px;
+	}
+	.pair {
+		grid-template-rows: auto 1fr;
+		row-gap: 40px;
 		padding-top: var(--section);
+	}
+	/* The box is beside both the introduction and the points about it. */
+	.pair > .wide {
+		grid-area: 1 / 2 / span 2 / span 2;
+	}
+	.points {
+		display: grid;
+		align-self: end;
+		gap: 24px;
+	}
+	.points > div {
+		padding-top: 20px;
+		border-top: 1px solid var(--rule);
+	}
+	.points .small {
+		margin-top: 8px;
 	}
 	.table {
 		border: 1px solid var(--rule);
@@ -224,11 +235,12 @@
 	}
 	table {
 		width: 100%;
+		height: 100%;
 		border-collapse: collapse;
 	}
 	th,
 	td {
-		padding: 12px 16px;
+		padding: 16px;
 		border-top: 1px solid var(--rule);
 		font-weight: 400;
 		text-align: left;
@@ -310,19 +322,23 @@
 	.code-sample:has([value='TypeScript']:checked) .TypeScript {
 		visibility: visible;
 	}
+	/* The page ends on the same ground as the example run. */
 	.try {
-		padding-block: var(--section);
+		margin-top: var(--section);
+		padding-block: 72px;
+		background: var(--stage);
 	}
-	.try section {
+	.try .code {
 		min-width: 0;
+		margin: 0;
+		background: var(--bg);
 	}
-	.try p {
-		max-width: 60ch;
+	.try .button {
+		margin-top: 20px;
 	}
 	footer p {
 		max-width: none;
 		padding-block: 32px;
-		border-top: 1px solid var(--rule);
 		color: var(--sub);
 		font-size: 15px;
 	}
@@ -336,14 +352,18 @@
 			gap: 16px;
 		}
 		.hero {
-			row-gap: 24px;
+			row-gap: 32px;
 			padding-block: 32px;
 		}
-		.features {
-			row-gap: 40px;
+		.pair {
+			grid-template-rows: none;
+			row-gap: 32px;
 		}
-		.features section {
-			display: block;
+		.pair > .wide {
+			grid-area: auto;
+		}
+		.try {
+			padding-block: 48px;
 		}
 		h1 {
 			font-size: 36px;

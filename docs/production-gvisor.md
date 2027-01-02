@@ -2,9 +2,6 @@
 
 gVisor (`runsc`) is the default runtime and the only one allowed in production. It gives the agent its own kernel in user space, so the agent does not reach your host's kernel directly.
 
-> [!WARNING]
-> AgentTether is a prerelease, not for production use yet. An [independent security review](../SECURITY-REVIEW.md) is still pending, and `v1.0.0` waits for it.
-
 ## Host prerequisites
 
 You need:

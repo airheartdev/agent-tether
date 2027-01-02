@@ -38,7 +38,7 @@
 			</ul>
 		</section>
 	{/each}
-	<p class="release">{data.release} is a prerelease. Not for production use yet.</p>
+	<p class="release">Latest release: {data.release}, a prerelease.</p>
 </main>
 
 <style>

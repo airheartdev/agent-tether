@@ -83,6 +83,3 @@ The command prints one JSON result. Its `Text` is `Summary: Example facts about 
 - Put your own provider behind the endpoint: [Models and tools](models-and-tools.md)
 - Call it from Python or TypeScript: [Python and TypeScript](service-and-clients.md)
 - See what the sandbox does and doesn't stop: [How it works](how-it-works.md)
-
-> [!WARNING]
-> Do not use production credentials or enable live traffic with this release.

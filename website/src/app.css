@@ -29,7 +29,7 @@
 	--rim-deep: #08090a;
 	--bar: 64px;
 	/* The space between two sections of the home page. */
-	--section: 104px;
+	--section: 128px;
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -298,7 +298,7 @@ pre {
 
 @media (max-width: 900px) {
 	:root {
-		--section: 64px;
+		--section: 80px;
 	}
 	.grid {
 		grid-template-columns: minmax(0, 1fr);

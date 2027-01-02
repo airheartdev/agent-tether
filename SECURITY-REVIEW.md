@@ -1,6 +1,6 @@
 # Outside security review packet
 
-> **Status:** prepared for a human reviewer. No outside review has taken place yet. Nothing in this file is a review finding.
+> **Status:** prepared for a human reviewer. No outside review has taken place, and none is scheduled. Nothing in this file is a review finding.
 
 This packet covers AgentTether in attempt mode, the default. Session mode changes G2–G6 (see `ROADMAP.md`) and needs its own pass.
 
@@ -164,8 +164,8 @@ The local runs on 2026-12-21 (macOS arm64, Go 1.26.5) found no crashers or invar
 
 ## Findings
 
-**Current status:** Pending pre-1.0 external engagement — **pre-1.0 release gate remains BLOCKED** until the independent review completes and all findings are fixed or published here.
+**Current status:** no review has been done and none is scheduled — **pre-1.0 release gate remains BLOCKED** until the independent review completes and all findings are fixed or published here.
 
 | ID | Severity | Component | Summary | Status | Fix / Reference |
 | --- | --- | --- | --- | --- | --- |
-| *(none recorded yet)* | — | — | Awaiting pre-1.0 independent security review (gate open; `v1.0.0` blocked) | Pending | — |
+| *(none recorded yet)* | — | — | No independent security review has been done (`v1.0.0` blocked) | Not scheduled | — |
