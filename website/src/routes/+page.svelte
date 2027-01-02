@@ -8,9 +8,9 @@
 	let main: HTMLElement;
 	onMount(() => copyButtons(main));
 
-	const title = 'AgentTether: sandbox Claude Code or Codex';
+	const title = 'AgentTether: add an AI agent to your app';
 	const description =
-		'Sandbox Claude Code or Codex. Each model and tool call comes to your code first. Send it to any provider, log it, change it or refuse it.';
+		'Add an AI agent to your app, in a secure sandbox. Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider.';
 	const limits = [
 		['Your files', 'Any your account can open', 'None'],
 		['System files', 'Any your account can change', 'The container’s own, read-only'],
@@ -44,15 +44,37 @@
 
 <main id="main" bind:this={main}>
 	<div class="wrap grid hero">
-		<h1 class="wide">Sandbox Claude Code or Codex. Control every model and tool call.</h1>
+		<h1 class="wide">Add an AI agent to your app, in a secure sandbox.</h1>
 		<div>
-			<p class="how">Each call comes to your code first. Send it to any provider, log it, change it or refuse it.</p>
+			<p class="how">Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider.</p>
 			<p class="go"><a class="button primary flow" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
 			<p class="small">Prerelease {data.release}. Not for production use yet.</p>
 		</div>
 	</div>
 
 	<LiveRun />
+
+	<section class="wrap grid code-sample" aria-labelledby="app">
+		<div>
+			<h2 id="app">Add it to your app</h2>
+			<p>One function sends each model call to your provider. The other runs each tool, or refuses it.</p>
+			<p class="small">Another language? <a href={docPath('models-and-tools')}>Use the command line</a></p>
+		</div>
+		<div class="examples wide">
+			<!-- CSS shows the chosen example, so this works without JavaScript. -->
+			<fieldset aria-label="Language">
+				{#each data.examples as { language }, i (language)}
+					<label><input type="radio" name="language" value={language} checked={i === 0} />{language}</label>
+				{/each}
+			</fieldset>
+			{#each data.examples as { language, html } (language)}
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<!-- Colored at build time from the README: src/lib/docs/docs.ts. -->
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<div class={['code', language]}><pre tabindex="0" aria-label="{language} example"><code>{@html html}</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+			{/each}
+		</div>
+	</section>
 
 	<section class="wrap grid reach" aria-labelledby="reach">
 		<div>
@@ -81,8 +103,8 @@
 		</section>
 		<section>
 			<h2>Use any provider</h2>
-			<p>Keep the agent you know and choose the model behind it: Anthropic, OpenAI or one you host.</p>
-			<p class="small"><a href={docPath('sessions')}>Long sessions need Anthropic or OpenAI format replies</a></p>
+			<p>Keep the agent you know and choose the model behind it, from any provider or your own server.</p>
+			<p class="small"><a href={docPath('sessions')}>Check the reply format for long sessions</a></p>
 		</section>
 		<section>
 			<h2>Monitor and control tool calls</h2>
@@ -90,28 +112,6 @@
 			<p class="small"><a href={docPath('code-mode')}>Tools inside the sandbox are off until you turn them on</a></p>
 		</section>
 	</div>
-
-	<section class="wrap grid code-sample" aria-labelledby="app">
-		<div>
-			<h2 id="app">Add it to your app</h2>
-			<p>Pass in two functions. One sends each model call to your provider. The other runs each tool, or refuses it.</p>
-			<p class="small">Another language? <a href={docPath('models-and-tools')}>Use the command line</a></p>
-		</div>
-		<div class="examples wide">
-			<!-- CSS shows the chosen example, so this works without JavaScript. -->
-			<fieldset aria-label="Language">
-				{#each data.examples as { language }, i (language)}
-					<label><input type="radio" name="language" value={language} checked={i === 0} />{language}</label>
-				{/each}
-			</fieldset>
-			{#each data.examples as { language, html } (language)}
-				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<!-- Colored at build time from the README: src/lib/docs/docs.ts. -->
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-				<div class={['code', language]}><pre tabindex="0" aria-label="{language} example"><code>{@html html}</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-			{/each}
-		</div>
-	</section>
 
 	<div class="wrap grid try">
 		<section class="wide">

@@ -1,8 +1,8 @@
 # AgentTether
 
-**Sandbox Claude Code or Codex. Control every model and tool call.**
+**Add an AI agent to your app, in a secure sandbox.**
 
-Each call comes to your code first. Send it to any provider, log it, change it or refuse it. The agent runs in a container, and your API keys stay outside.
+Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider. The agent runs in a container, and your API keys stay outside.
 
 > **Prerelease: v0.1.0-rc.4.** Don't use it in production yet, and don't give it production credentials. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor), and it has not been tested on a production server. See [limits](#limits).
 
@@ -25,7 +25,7 @@ flowchart LR
 
 - **Limit what an agent can reach.** It runs in a locked-down container: none of your files, a read-only file system, and caps on memory, CPU and processes. The container is deleted after each run.
 - **Keep API keys away from agents.** An agent that holds your key can leak it. Here it gets a placeholder. Your program keeps the real key and makes the call.
-- **Use any provider.** Keep the agent you know and choose the model behind it: Anthropic, OpenAI or one you host. Long [sessions](docs/sessions.md) need replies in Anthropic or OpenAI format.
+- **Use any provider.** Keep the agent you know and choose the model behind it, from any provider or your own server. Long [sessions](docs/sessions.md) need replies in Anthropic or OpenAI format.
 - **Monitor and control tool calls.** Each tool request waits for your code. Log it, run it, or refuse it and tell the agent why. Tools that run [inside the sandbox](docs/code-mode.md) are off until you turn them on.
 
 ## Set up
@@ -59,7 +59,7 @@ The agent calls the model, asks for `lookup`, gets the result and answers. The [
 
 ## Add it to your app
 
-Pass in two functions: one sends each model call to your provider, and one runs each tool or refuses it.
+One function sends each model call to your provider. The other runs each tool, or refuses it.
 
 ### Go
 
