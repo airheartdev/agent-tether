@@ -55,7 +55,7 @@ func runStartup(starter Starter, deadline time.Time) <-chan startupReturn {
 	return out
 }
 
-// README.md "Initial-lease continuity": custom starters are bounded by the
+// docs/session-internals.md "Initial-lease continuity": custom starters are bounded by the
 // initial lease grant. A starter that returns its instance just as that grant
 // runs out must not hold the caller while the late instance is removed,
 // whichever of the result and the deadline the supervisor sees first.
@@ -100,7 +100,7 @@ func (f *failingCloseStartInstance) Close() error {
 	return f.closeErr
 }
 
-// README.md "Initial-lease continuity" and the Starter contract in host.go: an
+// docs/session-internals.md "Initial-lease continuity" and the Starter contract in host.go: an
 // instance a starter returns together with an error is still the
 // supervisor's to remove, because no caller keeps it. A removal that fails
 // while startup still has time is reported with the startup error.
@@ -160,7 +160,7 @@ func TestStartupPrefersAResultThatIsAlreadyThere(t *testing.T) {
 	require.False(t, ok)
 }
 
-// README.md, "Stable error codes (C7)": cleanup and evidence failures joined to
+// docs/usage-and-errors.md, "Stable error codes (C7)": cleanup and evidence failures joined to
 // the one a run ended with are visible to errors.Is and change neither the
 // code nor the telemetry category, at any depth.
 func TestSecondaryFailuresDoNotClassifyARun(t *testing.T) {

@@ -396,7 +396,7 @@ func TestDockerOOMEvidenceReal(t *testing.T) {
 	}, 30*time.Second, time.Second)
 }
 
-// README.md, "Developer mode on macOS (D6)": a native Windows process is
+// docs/macos.md, "Developer mode on macOS (D6)": a native Windows process is
 // refused by name before anything looks for a daemon.
 func TestDockerRefusesNativeWindowsHost(t *testing.T) {
 	previous := dockerHostOS

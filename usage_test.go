@@ -603,7 +603,7 @@ func TestWireTextBoundsEveryBody(t *testing.T) {
 	}
 }
 
-// README.md, "C5": the counts on the wire are the counts the host records.
+// docs/usage-and-errors.md, "C5": the counts on the wire are the counts the host records.
 // A provider's count beyond the exact JSON range is clamped in both.
 func TestWireUsageIsClampedLikeTheRecordedUsage(t *testing.T) {
 	huge, ten := math.MaxInt, 10

@@ -38,7 +38,7 @@ var unsuccessfulCodexOutcomes = []struct {
 // A failed or interrupted Codex turn is reported even when a rejected steer
 // makes the driver start a fallback turn, and the fallback turn's own outcome
 // follows it. See PROTOCOL.md, "Distinguished CLI turn completion outcomes
-// (`turn_idle.status`)" and README.md, "Turn completion outcome reporting".
+// (`turn_idle.status`)" and docs/sessions.md, "Turn completion outcome reporting".
 func TestCodexFallbackTurnKeepsUnsuccessfulOutcomeOfRejectedSteerTurn(t *testing.T) {
 	for _, tc := range unsuccessfulCodexOutcomes {
 		t.Run(tc.status, func(t *testing.T) {

@@ -93,3 +93,40 @@ Before promoting a new gVisor version, runner binary or profile image to product
 2. Run the TLA+ attempt and session state machine checks (`bash model/run.sh`) and bounded fuzzing across every target (`FUZZ_TIME=10s bash scripts/fuzz.sh`); per-target commands are in [SECURITY-REVIEW.md](../SECURITY-REVIEW.md#fuzz-targets).
 3. Wire OpenTelemetry (`github.com/airheartdev/agent-tether/otel`) in production and alert on sustained spikes in `agent_tether.limit_hits` (`oom`, `lease`, `deadline`, `turns`, `frame_size`, `attachment_count`, `attachment_size`, `attachment_total_size`), `agent_tether.refusals` and `ErrSandbox` startup failures.
 4. Keep all real provider credentials strictly on the host (`G1`); rotate any credential immediately if suspected exposed outside the host process.
+
+## Runtime selection in detail
+
+Production defaults to gVisor (`runsc`) across every production entry point (`DefaultProductionRuntime = RuntimeRunsc`). Omitting the runtime in `agent-tether` (no `-runtime` flag or `-runtime ""`), `Builtin(id, AdmittedRuntime{}, label, cfg)` (the zero `AdmittedRuntime`), `BuiltinForArch`, `Host`, `Docker{}`, `WarmPoolConfig`, or `Isolation` resolves to `runsc`, and `Builtin`/`BuiltinForArch` pins its returned `Docker` starter to the resolved runtime (`Docker{RequireRuntime: RuntimeRunsc}`).
+
+Which runtime a box may launch under is decided once, by runtime admission: `RuntimePolicy{AllowRunc: true}.Admit("runc")` returns an `AdmittedRuntime`, and `Profile.Runtime`, `Isolation.Runtime` and `WarmPoolConfig.Runtime` hold that type, so a runtime name that was not admitted cannot reach a starter. The zero `AdmittedRuntime` is gVisor (`runsc`). `Builtin` and the other profile constructors take the admitted value, the `agent-tether` flags `-runtime runc -allow-runc` are the same policy on the command line, and `service.Options.AllowRunc` is the service's. Asking for `runc` without the opt-out fails closed with `ErrConfig` and `ErrRuntimePinned` before any profile is built. A `Docker` starter launches gVisor boxes unless it is pinned with `Docker{RequireRuntime: RuntimeRunc}` (`Builtin` pins its starter to the admitted runtime), and a pinned starter refuses any other runtime. The opt-out is for development hosts only: when `AGENT_TETHER_PRODUCTION` is set, admission refuses `runc` with `ErrConfig` and `ErrRuntimePinned`, and a `runc` value admitted earlier is refused again at `Host`, `SessionHost`, `Docker`, `DelegatedRunc` and the warm pool.
+
+The box keeps the same isolation flags under `runsc` and `runc`; only `--runtime` changes. Before creating a `runsc` container, `Docker.Start` reads `docker info --format '{{json .Runtimes}}'` and fails closed with `ErrSandbox` when runsc is not registered or the daemon cannot be read (`ErrRuntimeUnavailable`; a check that ran out of time carries that deadline instead), or when runsc does not run with `--oci-seccomp` (`ErrRuntimeSeccomp`). gVisor ignores the container seccomp profile without that flag. Inside the box, the runner's preflight still checks the gVisor kernel and the outer seccomp sentinel.
+
+Host setup, using the release that CI pins in `.github/workflows/verify.yml`:
+
+```sh
+(
+  set -eu
+  arch=aarch64   # or x86_64
+  url="https://storage.googleapis.com/gvisor/releases/release/20261214.0/$arch"
+  # Compare against the gvisor_sha512 value for this architecture in verify.yml.
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$url/gvisor.tar.zstd" -o gvisor.tar.zstd &&
+    echo "<gvisor_sha512>  gvisor.tar.zstd" | sha512sum --check &&
+    sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin &&
+    sudo runsc install -- --oci-seccomp &&
+    sudo systemctl restart docker
+  docker info --format '{{json .Runtimes.runsc}}'   # must list "--oci-seccomp" in runtimeArgs
+)
+```
+
+Then run the conformance suite on that host with `TETHER_RUNTIME=runsc` (see Local builds). Under gVisor, Landlock and guest memory counters are unavailable; see PROTOCOL.md for the effect on out-of-memory attribution. The review packet is [SECURITY-REVIEW.md](../SECURITY-REVIEW.md); the independent external security review is still pending and blocks `v1.0.0` until its findings are fixed or published. The [gVisor production guide](production-gvisor.md) covers host setup and operation in more detail.
+
+## Warm pool
+
+Wrap any production `Starter` in `NewWarmPool(WarmPoolConfig{...})` to pre-start boxes with identical confinement (`Runtime`, pinned `Image`, `Lease`, `Grace`). Each warm box serves at most one attempt and is destroyed on `Close()`; idle boxes older than `MaxAge` (strictly less than `Lease`) are evicted and replaced. Startup duration and warm/cold status are emitted via `WarmPoolConfig.OnEvent` (`PoolEvent`) and exposed on each returned `Instance` through `StartupMetrics`. Call `pool.Close()` during shutdown to destroy all idle boxes. Warm boxes are started with the default memory, tmpfs, PID, CPU and frame limits, so an attempt whose `Limits` change any of those cold starts with its own limits instead of taking a warm box.
+
+## Other starters
+
+D3 (starters beyond the Docker CLI, including Docker Engine API, containerd/nerdctl, and Kubernetes) is deferred; production container launches use the Docker CLI (`Docker`).
+
+Real end-to-end conformance tests cover `Docker` (`TestProfileTurns`), `WarmPool` including near-expiry lease reset (`TestWarmPoolRealConformance`), and local vendor CLIs (`TestInsecureDevRealVendorCLI`). CI runs `images` (`arm64`/`amd64` x `runc`/`runsc`) and `desktop` (`macos-15`).

@@ -473,7 +473,7 @@ func TestVerifyWorkflowCoversDesktopAndRealAdapters(t *testing.T) {
 	_, err = os.Stat("starter_docker_api.go")
 	require.ErrorIs(t, err, os.ErrNotExist, "deferred DockerAPI starter file must be removed")
 
-	for _, docPath := range []string{"README.md", "PROTOCOL.md"} {
+	for _, docPath := range []string{"docs/production-gvisor.md", "PROTOCOL.md"} {
 		docRaw, err := os.ReadFile(docPath)
 		require.NoError(t, err)
 		doc := string(docRaw)

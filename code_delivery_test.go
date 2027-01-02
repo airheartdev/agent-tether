@@ -352,7 +352,7 @@ func TestProgramLimitsSpecTimeoutDoesNotWrapWhenConverted(t *testing.T) {
 	}
 }
 
-// README.md, "Terminal audit guarantees": every started execution gets exactly
+// docs/code-mode.md, "Terminal audit guarantees": every started execution gets exactly
 // one terminal record, whichever way the attempt ends. Here the attempt fails
 // while a program's host tool is still running, and the tool then returns a
 // result nobody will deliver.

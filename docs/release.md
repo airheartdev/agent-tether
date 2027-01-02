@@ -30,7 +30,7 @@ No signing key or repository secret is needed.
 
 1. In `CHANGELOG.md`, name the version, say what has not been tested, and check the list of breaking changes. Make the versions in `clients/python/pyproject.toml` and `clients/typescript/package.json` agree with it.
 2. Check the pinned Go toolchain: `GO_VERSION` in `release.yml` and the `toolchain` line in `go.mod` (the `go` line is the oldest version a consumer may use). The runner binary contains the standard library of that exact version, so take the newest patch release.
-3. Run `make test` (with `python3` and Node 22.18 or later, after `npm --prefix clients/typescript ci`), then the container suite as in the README under both `runc` and `runsc`.
+3. Run `make test` (with `python3` and Node 22.18 or later, after `npm --prefix clients/typescript ci`), then the container suite as in [Testing](testing.md) under both `runc` and `runsc`.
 4. Get a green `verify.yml` run on the exact commit to be tagged. It starts real boxes under the pinned gVisor on both architectures, and `release.yml` refuses a commit without one.
 5. Start `release.yml` by hand on that commit. Without a tag it builds, rebuilds and compares, and writes the SBOMs, but it does not attest or upload.
 6. Create and push the tag.

@@ -93,7 +93,7 @@ func runtimeTestIsolation(runtimeName, image string) Isolation {
 
 // G7: a box asked for gVisor never starts unless the daemon registers runsc
 // with OCI seccomp enforcement. Each refusal happens before any container is
-// created and names its cause. See SECURITY-REVIEW.md and README.md.
+// created and names its cause. See SECURITY-REVIEW.md and docs/production-gvisor.md.
 func TestDockerRefusesRunscWithoutOCISeccomp(t *testing.T) {
 	image := "sha256:" + strings.Repeat("9", 64)
 	t.Setenv("FAKE_IMAGE", image)
