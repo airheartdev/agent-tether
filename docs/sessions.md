@@ -59,6 +59,9 @@ Claude and Codex sessions report the same statuses.
 | `Resume()` | Sends the waiting replies, requests and messages, in order. Nothing is dropped. |
 | `Shutdown(ctx, reason)` | Ends the session now. Running calls are cancelled and waiting messages fail. |
 | `Terminate(ctx)` | The same as `Shutdown` with `ShutdownNoLongerNeeded`. |
+| `Wait()` | Waits for the session to end by itself and returns its result. |
+
+`Wait` does not wait for your functions. If one is still running when the session ends, its error and usage can be missing from the result. Call `Shutdown(ctx, reason)` after `Wait` to get the complete result: it waits for your functions, or until `ctx` ends.
 
 To let a turn finish, wait for `OnIdle` before you end the session.
 

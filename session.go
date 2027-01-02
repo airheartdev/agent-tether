@@ -963,7 +963,11 @@ func (s *Session) outcome() (SessionResult, error) {
 	return res, err
 }
 
-// Wait blocks until the session terminates and returns its final result.
+// Wait blocks until the session terminates and returns its result. It does not
+// wait for callbacks: what one that is still running leaves behind (its error
+// evidence, LateFaults entry and usage) is in the result only once it has
+// returned. Call Shutdown after Wait for the complete result; on a finished
+// session it waits for the callbacks alone, until its ctx ends.
 func (s *Session) Wait() (SessionResult, error) {
 	<-s.done
 	return s.outcome()

@@ -36,6 +36,8 @@ Faults and `NotSent` evidence from callbacks cancelled during a clean `shutdown 
 
 On a failed session the error also carries the independent causes and `NotSent` evidence of replies that were abandoned and of callbacks that returned after the owner exited; a fault a callback reports as `Interrupted` stays on `LateFaults`.
 
+`Wait` returns when the session has ended and does not wait for callbacks, so it includes what a callback left only if that callback has already returned. `Shutdown` and `Terminate` wait for every callback, bounded by `ctx`, also on a session that has already ended, so their result is complete.
+
 ### Grace-bounded teardown and lock-free single-owner session core
 
 Session `Closing`, `RefusalPending`, and `Draining` (plus attempt `refusalPending`) enforce `Config.Grace` via one teardown deadline (`enterTeardown`).
