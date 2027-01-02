@@ -1,0 +1,423 @@
+<script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import still from './still.webp';
+	import { createRun, finished, type RunState } from './run.ts';
+	import { createScene, type Layout, type Scene } from './scene.ts';
+
+	const providers = [
+		{ label: 'Anthropic', name: 'Anthropic' },
+		{ label: 'OpenAI', name: 'OpenAI' },
+		{ label: 'Your own endpoint', name: 'your own endpoint' }
+	];
+	let provider = $state('Anthropic');
+	// Without JavaScript the page keeps this finished run.
+	let run = $state.raw<RunState>(finished);
+	let live = $state(false);
+	let drawn = $state(false);
+
+	let stage: HTMLElement;
+	let canvas: HTMLCanvasElement;
+	let box: HTMLElement;
+	let modelGap: HTMLElement;
+	let toolGap: HTMLElement;
+	let toolSocket: HTMLElement;
+	let again: HTMLButtonElement;
+	let player: ReturnType<typeof createRun>;
+
+	function layout(): Layout {
+		const origin = stage.getBoundingClientRect();
+		const middle = (element: Element) => {
+			const r = element.getBoundingClientRect();
+			return { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top };
+		};
+		const r = box.getBoundingClientRect();
+		return {
+			box: { x: r.left - origin.left, y: r.top - origin.top, width: r.width, height: r.height },
+			gaps: { model: middle(modelGap), tool: middle(toolGap) },
+			sockets: { model: middle(stage.querySelector('input:checked')!), tool: middle(toolSocket) },
+			down: matchMedia('(max-width: 900px)').matches
+		};
+	}
+
+	onMount(() => {
+		let scene: Scene | undefined = createScene(canvas, layout, () => (drawn = false));
+		drawn = scene !== undefined;
+		live = true;
+		player = createRun({
+			provider: () => provider,
+			onchange: (state) => {
+				run = state;
+				scene?.set(state);
+			}
+		});
+		void player.start();
+		return () => {
+			player.stop();
+			scene?.destroy();
+			scene = undefined;
+		};
+	});
+
+	async function decide(yes: boolean) {
+		const focused = document.activeElement?.closest('.decide');
+		player.decide(yes);
+		// The buttons go away, so keyboard focus moves to a control that stays.
+		await tick();
+		if (focused) again.focus({ preventScroll: true });
+	}
+</script>
+
+<section class="band" aria-label="Example run">
+	<div class="stage" bind:this={stage}>
+		<div class="box" bind:this={box}>
+			<i class="top"></i><i class="left"></i><i class="bottom"></i>
+			<i class="wall one"></i><i class="wall two"></i><i class="wall three"></i><i class="wall four"></i>
+			<span class="gap model" bind:this={modelGap}></span><span class="gap tool" bind:this={toolGap}></span>
+			<img class={{ hide: drawn }} src={still} alt="" width="620" height="460" />
+			<p class="name"><b>Sandbox</b> Your API keys stay outside</p>
+			<p class="status">{run.status}</p>
+		</div>
+		<fieldset class="models" disabled={!live}>
+			<legend>Model calls</legend>
+			{#each providers as option (option.name)}
+				<label><input type="radio" name="provider" value={option.name} bind:group={provider} />{option.label}</label>
+			{/each}
+		</fieldset>
+		<div class="tools">
+			<p class="title">Tool calls</p>
+			<p class="row"><span class="socket" bind:this={toolSocket}></span>Your code</p>
+			<div class={['decide', run.deciding && 'show']} inert={!run.deciding}>
+				<button class="button primary" type="button" onclick={() => decide(true)}>Allow</button>
+				<button class="button" type="button" onclick={() => decide(false)}>Refuse</button>
+			</div>
+		</div>
+		<canvas bind:this={canvas} class={{ hide: !drawn }} aria-hidden="true"></canvas>
+	</div>
+</section>
+
+<section class="wrap log">
+	<div class="head">
+		<h2>What your code saw</h2>
+		<button class={['button', !live && 'hide']} type="button" bind:this={again} onclick={() => player.start()}>Run again</button>
+	</div>
+	<p class="note">An example run with a stand-in model and tool. Nothing leaves this page.</p>
+	<div aria-live="polite">
+		<dl>
+			{#each run.log as line (line.call)}
+				<div>
+					<dt>{line.call}</dt>
+					<dd>{line.result}</dd>
+				</div>
+			{/each}
+		</dl>
+	</div>
+</section>
+
+<style>
+	.band {
+		background: var(--stage);
+		overflow: hidden;
+	}
+	.stage {
+		position: relative;
+		height: 548px;
+		max-width: 1376px;
+		margin: 0 auto;
+	}
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	.hide {
+		visibility: hidden;
+	}
+	.box {
+		--one: 27%;
+		--two: 77%;
+		position: absolute;
+		left: 32px;
+		top: 32px;
+		bottom: 32px;
+		width: 56%;
+	}
+	.box i {
+		position: absolute;
+		background: var(--ink);
+	}
+	.top,
+	.bottom {
+		left: 0;
+		right: 0;
+		height: 1.5px;
+	}
+	.top {
+		top: 0;
+	}
+	.bottom {
+		bottom: 0;
+	}
+	.left {
+		left: 0;
+		top: 0;
+		bottom: 0;
+		width: 1.5px;
+	}
+	.wall {
+		right: 0;
+		width: 1.5px;
+	}
+	.one {
+		top: 0;
+		height: calc(var(--one) - 30px);
+	}
+	.two {
+		top: calc(var(--one) + 30px);
+		height: calc(var(--two) - var(--one) - 60px);
+	}
+	.three {
+		top: calc(var(--two) + 30px);
+		bottom: 0;
+	}
+	.four {
+		display: none;
+	}
+	.gap {
+		position: absolute;
+		right: 0;
+	}
+	.gap.model {
+		top: var(--one);
+	}
+	.gap.tool {
+		top: var(--two);
+	}
+	.box img {
+		position: absolute;
+		left: 46%;
+		top: 52%;
+		width: 78%;
+		height: auto;
+		transform: translate(-50%, -50%);
+	}
+	.name,
+	.status {
+		position: absolute;
+		left: 18px;
+		font-size: 15px;
+		line-height: 1.35;
+	}
+	.name {
+		top: 16px;
+	}
+	.name b {
+		display: block;
+		font-weight: 600;
+	}
+	.status {
+		bottom: 16px;
+	}
+	.models,
+	.tools {
+		position: absolute;
+		left: calc(56% + 200px);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+	.models {
+		top: 52px;
+	}
+	.tools {
+		/* The socket is level with the second gap. */
+		top: calc(32px + (100% - 64px) * 0.77 - 59px);
+	}
+	legend,
+	.title {
+		height: 32px;
+		padding: 0;
+		font-weight: 600;
+	}
+	label,
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: max-content;
+		height: 54px;
+		padding-right: 12px;
+	}
+	label {
+		cursor: pointer;
+	}
+	input,
+	.socket {
+		flex: none;
+		width: 46px;
+		height: 46px;
+		margin: 0;
+		appearance: none;
+		border: 1.5px solid var(--control);
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
+		cursor: inherit;
+		transition: border-color 160ms ease;
+	}
+	input:checked {
+		border: 2.5px solid var(--ink);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		label:hover input {
+			border-color: var(--ink);
+		}
+	}
+	.decide {
+		position: absolute;
+		left: -128px;
+		top: 93px;
+		display: flex;
+		gap: 8px;
+		opacity: 0;
+		visibility: hidden;
+		transform: translateY(-4px);
+		transition:
+			opacity 140ms ease,
+			transform 140ms var(--ease-out),
+			visibility 0s 140ms;
+	}
+	.decide.show {
+		opacity: 1;
+		visibility: visible;
+		transform: none;
+		transition-duration: 200ms, 200ms, 0s;
+		transition-delay: 0s;
+	}
+
+	.log {
+		padding-top: 36px;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		max-width: 820px;
+	}
+	h2 {
+		font-size: 19px;
+	}
+	.note {
+		margin: 4px 0 14px;
+		color: var(--sub);
+		font-size: 15px;
+	}
+	dl {
+		max-width: 820px;
+		/* Room for all four lines, so the page below does not move. */
+		min-height: 172px;
+		margin: 0 0 16px;
+	}
+	dl div {
+		display: grid;
+		grid-template-columns: 42% 1fr;
+		gap: 14px;
+		padding: 8px 0;
+		border-top: 1px solid var(--rule);
+	}
+	dd {
+		margin: 0;
+	}
+
+	@media (max-width: 900px) {
+		.stage {
+			height: 600px;
+		}
+		.box {
+			left: 18px;
+			right: 18px;
+			top: 18px;
+			bottom: auto;
+			width: auto;
+			height: 318px;
+		}
+		/* The gaps move to the bottom wall. */
+		.bottom {
+			display: none;
+		}
+		.wall {
+			right: auto;
+			top: auto;
+			bottom: 0;
+			height: 1.5px;
+		}
+		.one {
+			right: 0;
+			height: 100%;
+			width: 1.5px;
+		}
+		.two {
+			display: none;
+		}
+		.three {
+			left: 56px;
+			width: calc(62% - 86px);
+		}
+		.four {
+			display: block;
+			left: calc(62% + 30px);
+			right: 0;
+			width: auto;
+		}
+		.gap {
+			right: auto;
+			top: auto !important;
+			bottom: 0;
+		}
+		.gap.model {
+			left: 23px;
+		}
+		.gap.tool {
+			left: 62%;
+		}
+		.box img {
+			left: 50%;
+		}
+		.status {
+			left: auto;
+			right: 14px;
+			bottom: 12px;
+		}
+		.models,
+		.tools {
+			left: 18px;
+			top: 392px;
+		}
+		.tools {
+			left: calc(18px + (100% - 36px) * 0.62 - 23px);
+		}
+		legend,
+		.title {
+			padding-left: 58px;
+		}
+		label,
+		.row {
+			gap: 12px;
+			padding-right: 0;
+		}
+		.decide {
+			left: auto;
+			right: 0;
+			top: 92px;
+		}
+		dl {
+			min-height: 250px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.decide {
+			transform: none;
+		}
+	}
+</style>

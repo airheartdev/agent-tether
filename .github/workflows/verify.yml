@@ -134,6 +134,7 @@ jobs:
           TETHER_IMAGE_codex=$(env -u OCI_PUSH_REF -u OCI_PUSH_BY_DIGEST -u OCI_OUT -u OCI_METADATA_FILE make image PROFILE=codex ARCH=${{ matrix.arch }})
           test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex"
           export TETHER_IMAGE_claude TETHER_IMAGE_codex
+          echo "TETHER_IMAGE_claude=$TETHER_IMAGE_claude" >> "$GITHUB_ENV"
           export TETHER_TEST_IMAGE="$TETHER_IMAGE_claude"
           images=("$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex")
           # Code mode supports linux/arm64 only.
@@ -148,6 +149,19 @@ jobs:
           fi
           bash images/check.sh "${images[@]}"
           go test -race -count=1 -timeout 900s ./...
+      - name: Run the quickstart's first attempt as its page gives it
+        if: matrix.runtime == 'runsc'
+        run: |
+          set -euo pipefail
+          awk '/^## Run one attempt$/ {here=1} here && /^```$/ {exit} block {print} here && /^```sh$/ {block=1}' docs/quickstart.md > "$RUNNER_TEMP/first-attempt.sh"
+          test -s "$RUNNER_TEMP/first-attempt.sh"
+          go build -o "$RUNNER_TEMP/bin/agent-tether" ./cmd/agent-tether
+          python3 examples/first-attempt/model.py &
+          model=$!
+          trap 'kill "$model"' EXIT
+          timeout 20 bash -c 'until (exec 3<>/dev/tcp/127.0.0.1/18080) 2>/dev/null; do sleep 0.2; done'
+          PATH="$RUNNER_TEMP/bin:$PATH" timeout 300 bash -eu "$RUNNER_TEMP/first-attempt.sh" | tee "$RUNNER_TEMP/first-attempt.json"
+          grep -qF 'Summary: Example facts about Example.' "$RUNNER_TEMP/first-attempt.json"
       - name: Exercise code-mode Python confinement, grants, callback races, and failure recovery with DelegatedRunc
         if: matrix.runtime == 'runc' && matrix.arch == 'arm64'
         run: |

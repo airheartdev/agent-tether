@@ -12,7 +12,7 @@ TETHER_IMAGE_codex=$(make image PROFILE=codex ARCH=amd64)
 test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex" && export TETHER_IMAGE_claude TETHER_IMAGE_codex
 ```
 
-`images/build.sh` verifies the `linux/amd64` npm archives by SHA-512, and the runner verifies the extracted CLI binary against `sha256_by_arch.amd64` in the embedded profile policy. CI is set up to run the `runc` and `runsc` conformance matrices on `linux/arm64` and `linux/amd64`. Code mode is the exception: it supports `linux/arm64` only (see [Code mode](#code-mode-opt-in)).
+`images/build.sh` verifies the `linux/amd64` npm archives by SHA-512, and the runner verifies the extracted CLI binary against `sha256_by_arch.amd64` in the embedded profile policy. CI is set up to run the `runc` and `runsc` conformance matrices on `linux/arm64` and `linux/amd64`. Code mode is the exception: it supports `linux/arm64` only (see [Code mode](code-mode.md)).
 
 ## What a release contains
 

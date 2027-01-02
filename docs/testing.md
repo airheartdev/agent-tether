@@ -4,7 +4,7 @@ How to test AgentTether itself, and how to qualify your own profile.
 
 ## Check the images and run the tests
 
-Build the images as in the [quickstart](../quickstart.md). Then, in the same shell, check them and run the tests:
+Build the images as in the [quickstart](quickstart.md). Then, in the same shell, check them and run the tests:
 
 ```sh
 (
@@ -46,3 +46,15 @@ The [container tests](../container_test.go) use the reusable `conformance.Profil
 ## Fuzzing
 
 Run bounded native Go fuzzing across every buildable fuzz target (host, dev-mode HTTP/MCP, and Linux in-box runner targets on Linux) with `FUZZ_TIME=10s bash scripts/fuzz.sh`. The targets include the strict JSON, frame, tool-authorization, runtime-report and dev-mode HTTP/MCP parsers and both wire codecs, covering the verifiers (`FuzzWireCodecClaude`, `FuzzWireCodecCodex`) and the response encoders (`FuzzWireCodecClaudeEncode`, `FuzzWireCodecCodexEncode`). CI runs `bash scripts/fuzz.sh` in the `fuzz` job of `.github/workflows/verify.yml` on `ubuntu-24.04` (`10s` per target on push and pull request, `60s` per target on the nightly schedule).
+
+## Docs site
+
+`website/` builds the docs site from the Markdown in this repository. A new page in `docs/` needs a line in `website/src/lib/docs/manifest.ts`. The build fails on an unlisted page or a link that points to nothing.
+
+```sh
+cd website
+npm ci --ignore-scripts
+npm run dev
+```
+
+To check a change, run `npm run check`, `npm test`, `npm run build`, then `npm run test:browser`. The browser tests need `npx playwright install chromium webkit` once.
