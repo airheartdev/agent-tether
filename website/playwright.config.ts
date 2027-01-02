@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://localhost:4173/agent-tether/';
+const url = 'http://localhost:4173/';
 
 /** Tests the built site, so run the build first. */
 export default defineConfig({

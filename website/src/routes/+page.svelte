@@ -18,7 +18,7 @@
 		['Your API key', 'The agent holds it', 'Your code holds it'],
 		['After the run', 'Changes stay', 'The container is deleted']
 	];
-	const site = 'https://airheartdev.github.io';
+	const site = 'https://agenttether.dev';
 </script>
 
 <svelte:head>
@@ -27,10 +27,10 @@
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="{site}/agent-tether/" />
-	<meta property="og:image" content="{site}/agent-tether/social.jpg" />
+	<meta property="og:url" content="{site}/" />
+	<meta property="og:image" content="{site}/social.jpg" />
 	<meta name="twitter:card" content="summary_large_image" />
-	<link rel="canonical" href="{site}/agent-tether/" />
+	<link rel="canonical" href="{site}/" />
 </svelte:head>
 
 <header class="wrap">

@@ -6,8 +6,6 @@ export default defineConfig({
 	plugins: [
 		await sveltekit({
 			adapter: adapter(),
-			// GitHub Pages serves the site below the repository's name.
-			paths: { base: '/agent-tether' },
 			// Everything the page loads comes from this site. Nothing is inline except
 			// SvelteKit's start script, which the policy names by its hash.
 			csp: {

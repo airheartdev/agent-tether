@@ -22,7 +22,6 @@ The Go module proxy keeps a fetched version for good, so a tag must never be mov
 - **Workflow permissions.** Every workflow declares what it needs, so the default token can and should be read-only. `release.yml` needs `id-token: write` and `attestations: write`, which an organization policy can block.
 - **"Allow GitHub Actions to create and approve pull requests"** is needed only by `cli-upgrade.yml`.
 - **Protection.** Add a ruleset that limits who can create `v*` tags and forbids moving or deleting them, because pushing one publishes. Protect `main` and require the `verify.yml` jobs.
-- **Pages** with "GitHub Actions" as its source, for `site.yml`. Limit the `github-pages` environment to `main`.
 - **Private vulnerability reporting** enabled, because SECURITY.md points to it.
 
 No signing key or repository secret is needed.
@@ -42,7 +41,7 @@ The published `main` shares no commit with the development history. A release is
 
 1. Both matrix jobs have to be green. They publish independently, so one architecture can be out while the other failed.
 2. Verify the release as a consumer, from another machine (below).
-3. Publish the docs site. Its install commands name a release, so its build on `main` fails while that tag does not exist. Start `site.yml` by hand on `main` and check that the home page shows the new version.
+3. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version.
 4. If the runner binary should outlive the 90 days, attach it and its checksums to a GitHub Release.
 
 A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod` and publish a new version.

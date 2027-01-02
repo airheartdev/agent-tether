@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# A newer commit replaces an older one, so the older one cannot publish last.
 concurrency:
   group: site-${{ github.ref }}
   cancel-in-progress: true
@@ -37,21 +36,3 @@ jobs:
           tag=$(sed -nE 's/^git clone --branch (v[^ ]+) .*/\1/p' ../docs/quickstart.md)
           test -n "$tag"
           git ls-remote --exit-code https://github.com/airheartdev/agent-tether "refs/tags/$tag"
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        with:
-          path: website/build
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-24.04
-    # Only this job can publish, and it runs no code from the repository or from npm.
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
