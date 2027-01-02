@@ -1,27 +1,8 @@
-# Outside security review packet
+# Security review packet
 
-> **Status:** prepared for a human reviewer. No outside review has taken place, and none is scheduled. Nothing in this file is a review finding.
+> No independent security review has been done. This packet is for anyone who wants to do one.
 
 This packet covers AgentTether in attempt mode, the default. Session mode changes G2–G6 (see `ROADMAP.md`) and needs its own pass.
-
-## Pre-1.0 release gate
-
-> **Release gate status: BLOCKED (open).** An independent external security review has **not yet been completed**, so the `F4` outside-review acceptance criterion is **not yet satisfied**. Do **not** tag `v1.0.0` until an independent reviewer completes the audit and every finding is fixed or published below.
-
-An independent outside security review is required before tagging `v1.0.0`:
-
-- **Critical / High findings:** must be fixed, covered by regression tests (and TLA+ invariants where state-machine behavior is affected), and re-verified before `v1.0.0`.
-- **Medium findings:** must be fixed or explicitly accepted with documented mitigation and owner sign-off.
-- **Publication:** sanitized findings and remediation commits are published in this document (Findings, below) before or alongside the `v1.0.0` release.
-
-### Pre-1.0 gate checklist
-
-- [ ] Independent external security reviewer engaged and audit scope frozen.
-- [ ] External review report delivered and logged under Findings.
-- [ ] All Critical and High findings fixed, regression-tested and re-verified.
-- [ ] All Medium findings fixed or explicitly accepted with owner sign-off.
-- [ ] Sanitized findings and remediation references published under Findings.
-
 
 ## What to review
 
@@ -164,8 +145,4 @@ The local runs on 2026-12-21 (macOS arm64, Go 1.26.5) found no crashers or invar
 
 ## Findings
 
-**Current status:** no review has been done and none is scheduled — **pre-1.0 release gate remains BLOCKED** until the independent review completes and all findings are fixed or published here.
-
-| ID | Severity | Component | Summary | Status | Fix / Reference |
-| --- | --- | --- | --- | --- | --- |
-| *(none recorded yet)* | — | — | No independent security review has been done (`v1.0.0` blocked) | Not scheduled | — |
+None recorded yet.

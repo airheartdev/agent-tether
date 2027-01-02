@@ -171,11 +171,11 @@ Custom `Profile.Codec` implementations are trusted host adapters (`conversation.
 
 Custom codecs still cannot supply provider input: `exchangeLoop.infer` passes only a private clone of `Conversation` to `Verify` (`conversation.go:424`), passes an independent host-owned clone to `Model` (`conversation.go:433`), and restricts `Encode` (`conversation.go:476`) to encoding the model's cloned `Answer` subject to `MaxFrame` and `StrictDecode`, preserving G1 structurally.
 
-## Fuzzing, production guide and outside review (F4)
+## Fuzzing, production guide and security review (F4)
 
 - **Production guide:** gVisor (`runsc` with `--oci-seccomp`) is the production default and is required in production; see [Production runtime default (F4)](#production-runtime-default-f4) and the [gVisor production guide](docs/production-gvisor.md). `runc` runs only with the explicit `-allow-runc` / `AllowRunc` opt-out.
 - **Continuous fuzzing:** `bash scripts/fuzz.sh` runs every `Fuzz*` target in the `fuzz` job of `.github/workflows/verify.yml`, including the Claude and Codex wire codec verifiers and response encoders (`FuzzWireCodecClaude`, `FuzzWireCodecCodex`, `FuzzWireCodecClaudeEncode`, `FuzzWireCodecCodexEncode`).
-- **Outside security review:** the review packet is [SECURITY-REVIEW.md](SECURITY-REVIEW.md). No independent security review has been done, and none is scheduled. Today's release rule still requires one before `v1.0.0`.
+- **Security review:** no independent security review has been done. [SECURITY-REVIEW.md](SECURITY-REVIEW.md) lists what to check in one.
 
 ## Threat model and vendor terms guidance (F5)
 

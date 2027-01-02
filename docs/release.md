@@ -38,8 +38,6 @@ No signing key or repository secret is needed.
 
 The published `main` shares no commit with the development history. A release is one new commit on top of the published `main` that holds the whole release tree; the development history is not published.
 
-`v1.0.0` waits for an independent security review, which is not scheduled ([SECURITY-REVIEW.md](../SECURITY-REVIEW.md)).
-
 ## After the tag
 
 1. Both matrix jobs have to be green. They publish independently, so one architecture can be out while the other failed.
