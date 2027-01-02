@@ -160,7 +160,7 @@ func TestStartupPrefersAResultThatIsAlreadyThere(t *testing.T) {
 	require.False(t, ok)
 }
 
-// docs/usage-and-errors.md, "Stable error codes (C7)": cleanup and evidence failures joined to
+// docs/usage-and-errors.md, "Error codes": cleanup and evidence failures joined to
 // the one a run ended with are visible to errors.Is and change neither the
 // code nor the telemetry category, at any depth.
 func TestSecondaryFailuresDoNotClassifyARun(t *testing.T) {

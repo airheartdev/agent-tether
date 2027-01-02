@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
 import { manifest } from '../src/lib/docs/manifest.ts';
-import { fragment, vertex } from '../src/lib/home/shader.ts';
+import { fragment, vertex } from '../src/lib/landing/shader.ts';
 
 /** Every test fails on a console error, which includes anything the security policy blocks, and on a request to another site. */
 const test = base.extend<{ clean: void }>({
@@ -81,7 +81,7 @@ test('copy the home page commands', async ({ page, context, browserName }) => {
 	test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard');
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('./');
-	await page.getByRole('button', { name: 'Copy' }).click();
+	await page.getByRole('button', { name: 'Copy' }).last().click();
 	await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('make image PROFILE=claude');
 });
@@ -128,6 +128,52 @@ test('move between pages', async ({ page, viewport }) => {
 	await expect(page.locator('#menu')).toBeHidden();
 	await expect(page).toHaveTitle('Sessions | AgentTether');
 });
+test('the log shows each call, at every size', async ({ page }) => {
+	await page.goto('./');
+	await expect(page.getByText('1. Model call')).toBeVisible();
+});
+test('links and buttons react to the pointer', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'a phone has no pointer to hover with');
+	await page.goto('./');
+	const link = page.getByRole('link', { name: 'Docs', exact: true });
+	await expect(link).toHaveCSS('text-decoration-thickness', '1px');
+	await link.hover();
+	await expect(link).toHaveCSS('text-decoration-thickness', '2px');
+	const rim = () => page.locator('.try .button.primary').evaluate((b) => getComputedStyle(b, '::before').animationPlayState);
+	expect(await rim()).toBe('paused');
+	await page.locator('.try .button.primary').hover();
+	expect(await rim()).toBe('running');
+});
+test('the home page shows the app code in each language', async ({ page }) => {
+	await page.goto('./');
+	const example = (name: string) => page.getByLabel(`${name} example`);
+	await expect(example('Go')).toBeVisible();
+	for (const name of ['Python', 'TypeScript']) {
+		await page.getByRole('radio', { name }).check();
+		await expect(example(name)).toBeVisible();
+		await expect(example('Go')).toBeHidden();
+	}
+});
+test('the docs page leads to every page and says what it is for', async ({ page }) => {
+	await page.goto('docs/');
+	for (const doc of manifest.flatMap(({ docs }) => docs)) {
+		await expect(page.getByRole('main').getByRole('link', { name: `${doc.title} ${doc.about}` })).toHaveAttribute('href', new RegExp(`/docs/${doc.slug}/$`));
+	}
+});
+test('the page list follows you', async ({ page, viewport }) => {
+	await page.goto('docs/code-mode/');
+	if ((viewport?.width ?? 0) > 1240) {
+		await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Limit the output' }).click();
+		await expect(page.locator('.toc [aria-current]')).toHaveText('Limit the output');
+	} else {
+		await page.getByText('On this page').first().click();
+		await page.locator('.inline').getByRole('link', { name: 'Limit the output' }).click();
+	}
+	await expect(page.getByRole('heading', { name: 'Limit the output' })).toBeInViewport();
+	await page.goto('docs/protocol/');
+	if (narrow(viewport?.width)) await page.getByRole('button', { name: 'Menu' }).click();
+	await expect(page.getByRole('navigation', { name: /^Docs/ }).getByRole('link', { name: 'Protocol', exact: true })).toBeVisible();
+});
 test('no page is wider than the screen', async ({ page, viewport }) => {
 	if (narrow(viewport?.width)) await page.setViewportSize({ width: 320, height: 640 });
 	for (const path of ['./', 'docs/', ...manifest.flatMap(({ docs }) => docs.map(({ slug }) => `docs/${slug}/`))]) {
@@ -139,7 +185,7 @@ test('no page is wider than the screen', async ({ page, viewport }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
 	test(`accessibility, ${colorScheme}`, async ({ page }) => {
 		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-		for (const path of ['./', 'docs/', 'docs/quickstart/', 'docs/threat-model/']) {
+		for (const path of ['./', 'docs/', 'docs/quickstart/', 'docs/code-mode/', 'docs/threat-model/']) {
 			await page.goto(path);
 			const { violations } = await new AxeBuilder({ page }).analyze();
 			expect(violations.map(({ id, nodes }) => `${path} ${id}: ${nodes[0]?.html}`)).toEqual([]);

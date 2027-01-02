@@ -2,35 +2,88 @@
 
 A profile pins one version of an agent CLI and says how to check its requests. Claude Code and Codex are built in. Add your own here.
 
-## Profile registry
+## Do you need Go?
 
-Use `NewRegistry` to start from the embedded `claude`, `codex`, `claude-code` and `codex-code` profiles and extend it with `RegisterFS`, `RegisterDir` or `RegisterPolicy`, or start from a zero-value `Registry` for an empty set. Every registered profile is strictly decoded, checked for a pinned binary SHA-256 digest and given an architecture-bound policy digest for the `start` frame, and `Result.Policy` (including the JSON output of `agent-tether`) retains the verified policy digest once the runner accepts startup. Unknown profile IDs continue to fail with `ErrConfig`.
+| Your CLI | What you write |
+|---|---|
+| speaks Claude's or Codex's wire format | a policy file |
+| has its own wire format | a policy file and a small Go program with a codec |
 
-To run a host-registered third-party profile through the standard runner, bake its policy file into `/etc/agent-tether/profiles/<id>.json` inside the image (for example with `bash images/build.sh <id> --policy-file ... --sources-file ... --dockerfile ...`) and set `"launch"` to `"claude"`, `"codex"`, or `"generic"` when using a custom codec. Pin the binary for each target architecture with `sha256_by_arch` (a plain `sha256` pins arm64 only). In `images/sources.json`, a plain `<id>` entry is the arm64 archive and `<id>@amd64` is the amd64 archive.
+## Add a profile from a file
 
-## Add a profile without a fork
+Put the files in one directory:
 
-`agent-tether` and `agent-tether serve` take `-profiles <dir>`, an absolute directory of host-supplied profiles that are loaded next to the built-in ones: every `<dir>/<id>.json` is a profile policy (`Registry.RegisterDir`) and, when `<dir>/fixtures` exists, every `<dir>/fixtures/<id>-<version>.json` is a versioned fixture (`Registry.RegisterFixtureDir`). Select one with `-profile <id>` for an attempt, or with the request's `profile` on `serve`.
-
-```sh
-agent-tether -profiles /etc/acme/profiles -profile acme -image sha256:<image> -endpoint <url> < input.json
-agent-tether serve -socket /run/agent-tether.sock -profiles /etc/acme/profiles
+```text
+/etc/acme/profiles/
+  acme.json                 the policy
+  fixtures/acme-1.0.0.json  the fixture, optional
 ```
 
-A host-supplied profile is resolved and run exactly like a built-in one. It needs an immutable `sha256:` image, it defaults to gVisor (`runsc`) and needs the same `runc` opt-out, its policy digest is bound to the target architecture (the Docker daemon's, as for built-in profiles), and the runner inside the image must hold the same policy file under `/etc/agent-tether/profiles/` or it refuses to start. A profile cannot reuse a built-in ID, a directory that fails to load fails the command before anything starts, and `-profiles` cannot be combined with the `insecure-dev` runtime. Session mode in the runner still accepts built-in profiles only.
+Set the policy's `"codec"` to `"claude"` or `"codex"`. Then pass the directory, as an absolute path:
 
-This covers any CLI that speaks a wire format the module already has a codec for: set the policy's `"codec"` to `"claude"` or `"codex"`. A CLI with a new wire format needs a Go codec, and a flag cannot load Go code, so the adopter builds its own small main: register the codec with `Registry.RegisterCodec`, load the same directory with `Registry.RegisterDir`, resolve the profile with `Registry.Profile` and run it through `Host`. [`examples/custom-profile`](../examples/custom-profile) is a complete, tested main that does this for a minimal prompt-and-answer wire format, with its policy file in `examples/custom-profile/profiles/`.
+```sh
+agent-tether -profiles /etc/acme/profiles -profile acme \
+  -image sha256:<image> -endpoint <url> < input.json
+```
 
-## Codecs and fixtures
+For the service, pass `-profiles` to `agent-tether serve` and name the profile in each request.
 
-Each `Policy` names its codec through the optional `codec` field (defaulting to the profile `id`). Built-in CLI fingerprints live in versioned JSON fixtures under `profiles/fixtures/<profile>-<version>.json` instead of Go constants. Hosts can register additional codecs with `Registry.RegisterCodec` (or `CodecRegistry.Register`), load versioned fixtures with `RegisterFixture`, `RegisterFixtureFS` or `RegisterFixtureDir`, and assemble a `Profile` with `Registry.Profile`.
+Your profile runs like a built-in one, with the same image, gVisor and architecture rules. Also:
 
-## Record fixtures for a CLI upgrade
+- It cannot reuse a built-in ID.
+- If the directory fails to load, nothing starts.
+- `-profiles` does not work with `insecure-dev`.
+- Sessions accept built-in profiles only, for now.
 
-Run `agent-tether record --profile <id> --image "$IMAGE"` to exercise a pinned CLI image against a scripted in-process host inside the networkless gVisor (`runsc`) sandbox (pass `--runtime runc --allow-runc` to opt out on development hosts), extract deterministic request fingerprints, self-verify every captured turn against the real codec, and write a reviewable fixture JSON file (`profiles/fixtures/<profile>-<version>.json`). Recording makes no network calls outside the sandbox.
+## Put the policy in the image
 
-When merging multiple models or launch modes into one fixture, pass `--save-session <path>` to retain a recording's captured session and repeatable `--verify-session <path>` flags on subsequent merges so `agent-tether record` reverifies prior capture sessions alongside the new captures before replacing the fixture. `--save-session` requires a file `--out` destination and cannot be combined with `--out -` so a failed session commit can never leave partial fixture output on stdout.
+The runner inside the image must hold the same policy file, in `/etc/agent-tether/profiles/<id>.json`, or it refuses to start. Build the image with it:
 
-## Upgrade a pinned CLI
+```sh
+bash images/build.sh <id> --policy-file ... --sources-file ... --dockerfile ...
+```
 
-See [docs/cli-upgrade.md](cli-upgrade.md) for the end-to-end upgrade workflow. `images/sources.json` holds the pinned archive URLs and SHA-512 checksums read by `images/build.sh`. Run `scripts/upgrade-cli.sh` locally or trigger `.github/workflows/cli-upgrade.yml` to update digests, rebuild and check the image, record the new fixture, run conformance and open a reviewable pull request. Both `cmd/upgrade-cli` and `agent-tether record` assume one developer or one CI job runs in its own git checkout (concurrent local edits to the same files are out of scope), write files directly in place, and rely on `git restore`/`git clean` of owned paths for rollback on failure.
+- Set `"launch"` to `"claude"`, `"codex"`, or `"generic"` for a custom codec.
+- Pin the CLI binary for each architecture with `sha256_by_arch`. A plain `sha256` pins arm64 only.
+- In `images/sources.json`, `<id>` is the arm64 archive and `<id>@amd64` is the amd64 one.
+
+## Add a codec in Go
+
+A flag cannot load Go code, so a new wire format needs your own small program:
+
+1. Register the codec with `Registry.RegisterCodec`.
+2. Load your directory with `Registry.RegisterDir`.
+3. Get the profile with `Registry.Profile`.
+4. Run it with `Host`.
+
+[examples/custom-profile](../examples/custom-profile) is a complete, tested program that does this.
+
+## Load profiles in Go
+
+`NewRegistry` starts with the built-in `claude`, `codex`, `claude-code` and `codex-code` profiles. A zero `Registry` starts empty.
+
+| To add | Use |
+|---|---|
+| a policy | `RegisterPolicy`, `RegisterFS` or `RegisterDir` |
+| a fixture | `RegisterFixture`, `RegisterFixtureFS` or `RegisterFixtureDir` |
+| a codec | `RegisterCodec` |
+
+Every policy is checked when you add it. It must pin the CLI binary's SHA-256. An unknown profile ID fails with `ErrConfig`. `Result.Policy` holds the digest of the policy that ran, once the runner accepts startup.
+
+A policy without a `codec` field uses its own ID as the codec name.
+
+## Record a fixture
+
+A fixture holds the exact requests one CLI version makes. Record it from your image:
+
+```sh
+agent-tether record --profile acme --image "$IMAGE" \
+  --profiles-dir /etc/acme/profiles \
+  --out /etc/acme/profiles/fixtures/acme-1.0.0.json
+```
+
+This runs the CLI in the sandbox against a scripted host, checks every turn with the real codec, and writes the `--out` file for you to review. It makes no network calls outside the sandbox. On a development host without gVisor, add `--runtime runc --allow-runc`.
+
+To put several models or launch modes in one fixture, save each recording with `--save-session <path>`. On the next run, pass each saved file with `--verify-session <path>`, so the earlier recordings are checked again before the fixture is replaced. `--save-session` needs a file for `--out`, not `-`.
+
+To move a built-in profile to a new CLI version, follow [CLI upgrades](cli-upgrade.md).

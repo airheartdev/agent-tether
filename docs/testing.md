@@ -30,7 +30,9 @@ Use `RUNNER=/absolute/path/to/static/binary` to supply a runner built from an ad
 
 ## Full verification
 
-Run `make test` and the container checks above. For the state machines (both attempt mode and session mode), supply `JAVA` and `TLA_JAR` pointing to Java and TLC 1.7.4, then run `bash model/run.sh` (also run by the `model` job in `.github/workflows/verify.yml`). The script verifies the jar digest before execution. The session model checks the same phases the host keeps in `sessionPhase`, the single outbox authorization slot and the opening lease renewal. CI builds images locally on disposable runners and does not publish them.
+Run `make test` and the container checks above. For the state machines (both attempt mode and session mode), supply `JAVA` and `TLA_JAR` pointing to Java and TLC 1.7.4, then run `bash model/run.sh` (also run by the `model` job in `.github/workflows/verify.yml`). The script verifies the jar digest before execution.
+
+The session model checks the same phases the host keeps in `sessionPhase`, the single outbox authorization slot and the opening lease renewal. CI builds images locally on disposable runners and does not publish them.
 
 ## Qualify a profile
 
@@ -53,7 +55,9 @@ The [container tests](../container_test.go) use the reusable `conformance.Profil
 
 ## Fuzzing
 
-Run bounded native Go fuzzing across every buildable fuzz target (host, dev-mode HTTP/MCP, and Linux in-box runner targets on Linux) with `FUZZ_TIME=10s bash scripts/fuzz.sh`. The targets include the strict JSON, frame, tool-authorization, runtime-report and dev-mode HTTP/MCP parsers and both wire codecs, covering the verifiers (`FuzzWireCodecClaude`, `FuzzWireCodecCodex`) and the response encoders (`FuzzWireCodecClaudeEncode`, `FuzzWireCodecCodexEncode`). CI runs `bash scripts/fuzz.sh` in the `fuzz` job of `.github/workflows/verify.yml` on `ubuntu-24.04` (`10s` per target on push and pull request, `60s` per target on the nightly schedule).
+Run bounded native Go fuzzing across every buildable fuzz target (host, dev-mode HTTP/MCP, and Linux in-box runner targets on Linux) with `FUZZ_TIME=10s bash scripts/fuzz.sh`. The targets include the strict JSON, frame, tool-authorization, runtime-report and dev-mode HTTP/MCP parsers and both wire codecs, covering the verifiers (`FuzzWireCodecClaude`, `FuzzWireCodecCodex`) and the response encoders (`FuzzWireCodecClaudeEncode`, `FuzzWireCodecCodexEncode`).
+
+CI runs `bash scripts/fuzz.sh` in the `fuzz` job of `.github/workflows/verify.yml` on `ubuntu-24.04` (`10s` per target on push and pull request, `60s` per target on the nightly schedule).
 
 ## Docs site
 

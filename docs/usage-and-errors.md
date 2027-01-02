@@ -1,13 +1,57 @@
 # Usage and errors
 
-What a run reports: tokens used, and why it failed.
+Every run reports the tokens it used. A run that fails also gives one stable error code, and says whether it is safe to retry.
 
 ## Token usage
 
-`Usage` carries optional `Input`, `Output`, `CacheRead`, `CacheWrite`, `Thinking`, and `Model` per model call (unreported fields stay absent in JSON, not zero). Both `Result` and `SessionResult` include cumulative `Usage` (`UsageTotals`) and per-call `CallUsage`, extracted automatically from native Claude/Codex provider responses or structured answers and preserved on partial failures or revocations.
+`Result` and `SessionResult` both have:
 
-The `agent-tether` CLI emits the terminal JSON frame with partial `Usage`, `CallUsage`, exit evidence, and C7 `ErrorCode`/`NotSent` on stdout for every failed attempt, not only `SIGTERM` revocations.
+- **`Usage`:** the totals for the run.
+- **`CallUsage`:** the usage of each model call.
+
+| Field | Counts |
+|---|---|
+| `Input` | input tokens |
+| `Output` | output tokens |
+| `CacheRead` | tokens read from the provider's cache |
+| `CacheWrite` | tokens written to the provider's cache |
+| `Thinking` | thinking tokens |
+
+Each call's usage also has `Model`. A field the provider did not report is absent, not zero.
+
+AgentTether reads usage from Claude and Codex provider responses, or from the answer you return. A run that fails or is revoked keeps the usage it had so far.
 
 ## Error codes
 
-Use `ClassifyError(err, modelCalls)` or `ErrorCodeOf(err)` to map any failure to one of the documented closed C7 error codes (`config`, `revoked`, `lease_expired`, `check_failed`, `tool_refused`, `model_error`, `oom`, `timeout`, `limit_exceeded`, `sandbox`, `session_closed`, `queue_full`, `internal`) along with `NotSent`. On failure, the `agent-tether` CLI writes `ErrorCode` and `NotSent` in the stdout JSON frame and `code=... not_sent=...` on stderr.
+```go
+result, err := host.Run(ctx, input)
+if err != nil {
+	failure := tether.ClassifyError(err, result.ModelCalls)
+	if failure.NotSent {
+		// No model call reached the provider, so a retry cannot bill twice.
+	}
+	log.Printf("code=%s", failure.Code)
+}
+```
+
+Use `ErrorCodeOf(err)` if you need only the code. Every failure has exactly one:
+
+| Code | Cause |
+|---|---|
+| `config` | The profile, input, seed or tool definition is not valid. |
+| `revoked` | Your program stopped the run. |
+| `lease_expired` | The lease ran out. |
+| `timeout` | The deadline passed. |
+| `check_failed` | A request from the sandbox did not match what your program expected. |
+| `tool_refused` | A tool call was refused, or its callback failed. |
+| `model_error` | The provider or your model function failed. |
+| `limit_exceeded` | The run passed a size or count limit. |
+| `oom` | The sandbox ran out of memory. |
+| `sandbox` | The sandbox did not start, failed a check or stopped early. |
+| `session_closed` | The session has already ended. |
+| `queue_full` | The session's message queue is full. |
+| `internal` | Anything else. |
+
+## From the command line
+
+When an attempt fails, `agent-tether` writes JSON to stdout with `ErrorCode`, `NotSent`, `Usage`, `CallUsage` and how the container exited. It also writes `code=... not_sent=...` to stderr.

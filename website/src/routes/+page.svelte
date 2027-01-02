@@ -3,7 +3,7 @@
 	import { asset } from '$app/paths';
 	import { copyButtons } from '#lib/copy.ts';
 	import { docPath } from '#lib/paths.ts';
-	import LiveRun from '#lib/home/LiveRun.svelte';
+	import LiveRun from '#lib/landing/LiveRun.svelte';
 	let { data } = $props();
 	let main: HTMLElement;
 	onMount(() => copyButtons(main));
@@ -11,6 +11,13 @@
 	const title = 'AgentTether: sandbox Claude Code or Codex';
 	const description =
 		'Sandbox Claude Code or Codex. Each model and tool call comes to your code first. Send it to any provider, log it, change it or refuse it.';
+	const limits = [
+		['Your files', 'Any your account can open', 'None'],
+		['System files', 'Any your account can change', 'The container’s own, read-only'],
+		['Memory and CPU', 'All of it', '1 GB and 1 CPU by default'],
+		['Your API key', 'The agent holds it', 'Your code holds it'],
+		['After the run', 'Changes stay', 'The container is deleted']
+	];
 	const site = 'https://airheartdev.github.io';
 </script>
 
@@ -36,39 +43,80 @@
 </header>
 
 <main id="main" bind:this={main}>
-	<div class="wrap hero">
-		<h1>Sandbox Claude Code or Codex. Control every model and tool call.</h1>
+	<div class="wrap grid hero">
+		<h1 class="wide">Sandbox Claude Code or Codex. Control every model and tool call.</h1>
 		<div>
 			<p class="how">Each call comes to your code first. Send it to any provider, log it, change it or refuse it.</p>
-			<p class="go"><a class="button primary" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
+			<p class="go"><a class="button primary flow" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
 			<p class="small">Prerelease {data.release}. Not for production use yet.</p>
 		</div>
 	</div>
 
 	<LiveRun />
 
-	<div class="wrap features">
+	<section class="wrap grid reach" aria-labelledby="reach">
+		<div>
+			<h2 id="reach">Limit what an agent can reach</h2>
+			<p>A bad command can only do damage where it runs. AgentTether runs the agent in a locked-down container, away from your files and the rest of your machine.</p>
+			<p class="small"><a href={docPath('threat-model')}>See what the sandbox stops, and what it doesn’t</a></p>
+		</div>
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="table wide" role="region" aria-labelledby="reach" tabindex="0">
+			<table>
+				<thead><tr><td></td><th scope="col">Run directly</th><th scope="col">In the sandbox</th></tr></thead>
+				<tbody>
+					{#each limits as [what, direct, boxed] (what)}
+						<tr><th scope="row">{what}</th><td>{direct}</td><td>{boxed}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<div class="wrap grid features">
 		<section>
-			<h2>Keep your keys outside</h2>
-			<p>In a plain container, the agent still needs your API key. One bad instruction in a file it reads, and that key can leak. AgentTether gives the agent a placeholder. Your code holds the real key and makes the call.</p>
+			<h2>Keep API keys away from agents</h2>
+			<p>An agent that holds your key can leak it. Here it gets a placeholder. Your code keeps the real key and makes the call.</p>
 			<p class="small"><a href={docPath('how-it-works')}>See how it works</a></p>
 		</section>
 		<section>
 			<h2>Use any provider</h2>
-			<p>Claude Code and Codex are each built for their maker’s API. Here, your code answers the model call, so you pick what’s behind it: Anthropic, OpenAI or a model you host. Switch models and keep the agent you know.</p>
+			<p>Keep the agent you know and choose the model behind it: Anthropic, OpenAI or one you host.</p>
 			<p class="small"><a href={docPath('sessions')}>Long sessions need Anthropic or OpenAI format replies</a></p>
 		</section>
 		<section>
-			<h2>Stop a tool before it runs</h2>
-			<p>By the time you read an agent’s log, the tool has already run. With AgentTether, the request waits for your code. Run it, or refuse it and tell the agent why.</p>
+			<h2>Monitor and control tool calls</h2>
+			<p>Each tool request waits for your code. Log it, run it, or refuse it and tell the agent why.</p>
 			<p class="small"><a href={docPath('code-mode')}>Tools inside the sandbox are off until you turn them on</a></p>
 		</section>
 	</div>
 
-	<div class="wrap try">
-		<section>
-			<h2>Watch a tool call stop at your code</h2>
-			<p>Build the image, then run one attempt with a stand-in model. No API key needed.</p>
+	<section class="wrap grid code-sample" aria-labelledby="app">
+		<div>
+			<h2 id="app">Add it to your app</h2>
+			<p>Pass in two functions. One sends each model call to your provider. The other runs each tool, or refuses it.</p>
+			<p class="small">Another language? <a href={docPath('models-and-tools')}>Use the command line</a></p>
+		</div>
+		<div class="examples wide">
+			<!-- CSS shows the chosen example, so this works without JavaScript. -->
+			<fieldset aria-label="Language">
+				{#each data.examples as { language }, i (language)}
+					<label><input type="radio" name="language" value={language} checked={i === 0} />{language}</label>
+				{/each}
+			</fieldset>
+			{#each data.examples as { language, html } (language)}
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<!-- Colored at build time from the README: src/lib/docs/docs.ts. -->
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<div class={['code', language]}><pre tabindex="0" aria-label="{language} example"><code>{@html html}</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+			{/each}
+		</div>
+	</section>
+
+	<div class="wrap grid try">
+		<section class="wide">
+			<h2>Test it out</h2>
+			<p>Build the image, then run one attempt with a stand-in model.</p>
 			<div class="code">
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<pre tabindex="0"><code>{data.commands}</code></pre>
@@ -77,8 +125,8 @@
 			<a class="button primary" href="{docPath('quickstart')}#start-the-stand-in-model">Run one attempt</a>
 		</section>
 		<section>
-			<h2>Before you rely on it</h2>
-			<p>This is a prerelease. It hasn’t been tested on a production server, and an independent security review is still to come. The sandbox’s network is off in this release; a setting to allow it is planned.</p>
+			<h2>This is a prerelease</h2>
+			<p>Don’t use it in production yet. It hasn’t been tested on a production server, and an independent security review is still to come. The sandbox’s network is off in this release; a setting to allow it is planned.</p>
 			<p class="small"><a href={docPath('threat-model')}>Read the threat model</a></p>
 		</section>
 	</div>
@@ -109,12 +157,8 @@
 		padding: 6px 14px;
 	}
 	.hero {
-		display: grid;
-		grid-template-columns: 1.25fr 1fr;
-		gap: 48px;
 		align-items: end;
-		padding-top: 20px;
-		padding-bottom: 30px;
+		padding-block: 48px;
 	}
 	h1 {
 		max-width: 12.5em;
@@ -131,30 +175,128 @@
 	.go {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		margin-top: 16px;
+		flex-wrap: wrap;
+		gap: 8px 14px;
+		margin-top: 20px;
 	}
 	.small {
-		margin-top: 10px;
+		margin-top: 12px;
 		color: var(--sub);
 		font-size: 15px;
 	}
 	.features {
+		row-gap: 0;
+		padding-top: var(--section);
+	}
+	/* Text and links line up across the three, however long each heading is. */
+	.features section {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 48px;
-		padding-top: 72px;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
 	}
 	h2 {
 		margin-bottom: 12px;
 		font-size: 23px;
 	}
-	.try {
+	.reach,
+	.code-sample {
+		padding-top: var(--section);
+	}
+	.table {
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	th,
+	td {
+		padding: 12px 16px;
+		border-top: 1px solid var(--rule);
+		font-weight: 400;
+		text-align: left;
+		vertical-align: top;
+	}
+	thead :is(th, td) {
+		border-top: 0;
+		font-weight: 600;
+	}
+	tbody th {
+		font-weight: 600;
+	}
+	td:nth-child(2),
+	th:nth-child(2) {
+		color: var(--sub);
+	}
+	:is(td, th):last-child {
+		background: var(--stage);
+		font-weight: 600;
+	}
+	.examples {
 		display: grid;
-		grid-template-columns: 1.15fr 1fr;
-		gap: 64px;
-		padding-top: 80px;
-		padding-bottom: 72px;
+		grid-template-rows: 48px 1fr;
+		border-radius: 8px;
+		background: var(--code);
+	}
+	fieldset {
+		display: flex;
+		min-width: 0;
+		margin: 0;
+		padding: 0 4px;
+		border: 0;
+		border-bottom: 1px solid var(--rule);
+	}
+	label {
+		position: relative;
+		display: flex;
+		align-items: center;
+		padding: 0 12px;
+		color: var(--sub);
+		font-size: 15px;
+		cursor: pointer;
+	}
+	label input {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	label:has(:checked) {
+		box-shadow: 0 2px var(--ink);
+		color: var(--ink);
+		font-weight: 600;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		label:hover {
+			color: var(--ink);
+		}
+	}
+	label:has(:focus-visible) {
+		border-radius: 4px;
+		outline: 2px solid var(--ink);
+		outline-offset: -4px;
+	}
+	/* The examples share one place, so that switching moves nothing. */
+	.examples .code {
+		grid-area: 2 / 1;
+		min-width: 0;
+		margin: 0;
+		visibility: hidden;
+	}
+	/* Copy sits in the bar, beside the languages. */
+	.examples .copy {
+		top: -39px;
+	}
+	.code-sample:has([value='Go']:checked) .Go,
+	.code-sample:has([value='Python']:checked) .Python,
+	.code-sample:has([value='TypeScript']:checked) .TypeScript {
+		visibility: visible;
+	}
+	.try {
+		padding-block: var(--section);
 	}
 	.try section {
 		min-width: 0;
@@ -162,9 +304,10 @@
 	.try p {
 		max-width: 60ch;
 	}
-	footer {
-		padding-top: 20px;
-		padding-bottom: 32px;
+	footer p {
+		max-width: none;
+		padding-block: 32px;
+		border-top: 1px solid var(--rule);
 		color: var(--sub);
 		font-size: 15px;
 	}
@@ -172,22 +315,28 @@
 		nav {
 			gap: 16px;
 		}
-		.hero,
-		.features,
-		.try {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 22px;
+		.hero {
+			row-gap: 24px;
+			padding-block: 32px;
 		}
-		.features,
-		.try {
-			gap: 40px;
-			padding-top: 52px;
+		.features {
+			row-gap: 40px;
+		}
+		.features section {
+			display: block;
 		}
 		h1 {
 			font-size: 36px;
 		}
 	}
 	@media (max-width: 600px) {
+		.reach :is(th, td) {
+			padding: 10px;
+			font-size: 15px;
+		}
+		.try .code code {
+			padding-right: 48px;
+		}
 		.try .code pre {
 			white-space: pre-wrap;
 			overflow-wrap: anywhere;

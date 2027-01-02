@@ -30,9 +30,9 @@ go install ./cmd/agent-tether
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
-The build downloads a vendor archive and validates its SHA-512 checksum before extracting a single binary. The runner checks its SHA-256 digest before execution. The runtime images contain no Node installation. You must follow each CLI's [terms](vendor-terms.md).
+The first line keeps the image's ID for the next step. For Codex, run `TETHER_IMAGE_codex=$(make image PROFILE=codex)`.
 
-`make image` prints an image ID, and the first line keeps it for the next step. To use Codex as well, build it with `TETHER_IMAGE_codex=$(make image PROFILE=codex)`.
+The build downloads Claude Code from its maker and checks it. You must follow each CLI's [terms](vendor-terms.md).
 
 ## Start the stand-in model
 
@@ -81,7 +81,8 @@ The command prints one JSON result. Its `Text` is `Summary: Example facts about 
 ## Next
 
 - Put your own provider behind the endpoint: [Models and tools](models-and-tools.md)
-- Call it from Python or TypeScript: [Service and clients](service-and-clients.md)
+- Call it from Python or TypeScript: [Python and TypeScript](service-and-clients.md)
 - See what the sandbox does and doesn't stop: [How it works](how-it-works.md)
 
-Do not use production credentials or enable live traffic with this release.
+> [!WARNING]
+> Do not use production credentials or enable live traffic with this release.

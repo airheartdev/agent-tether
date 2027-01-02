@@ -23,9 +23,10 @@ flowchart LR
 
 ## Why use it
 
-- **Keep your keys outside.** In a plain container, the agent still needs your API key. Here it gets a placeholder. Your program holds the real key and makes the call.
-- **Use any provider.** Your program answers the model call, so you pick what's behind it: Anthropic, OpenAI or a model you host. Long [sessions](docs/sessions.md) need replies in Anthropic or OpenAI format.
-- **Stop a tool before it runs.** A tool request waits for your code. Run it, or refuse it and tell the agent why. Tools that run [inside the sandbox](docs/code-mode.md) are off until you turn them on.
+- **Limit what an agent can reach.** It runs in a locked-down container: none of your files, a read-only file system, and caps on memory, CPU and processes. The container is deleted after each run.
+- **Keep API keys away from agents.** An agent that holds your key can leak it. Here it gets a placeholder. Your program keeps the real key and makes the call.
+- **Use any provider.** Keep the agent you know and choose the model behind it: Anthropic, OpenAI or one you host. Long [sessions](docs/sessions.md) need replies in Anthropic or OpenAI format.
+- **Monitor and control tool calls.** Each tool request waits for your code. Log it, run it, or refuse it and tell the agent why. Tools that run [inside the sandbox](docs/code-mode.md) are off until you turn them on.
 
 ## Set up
 
@@ -56,13 +57,15 @@ This needs a Linux host with [gVisor](docs/production-gvisor.md). **On a Mac,** 
 
 The agent calls the model, asks for `lookup`, gets the result and answers. The [quickstart](docs/quickstart.md) explains each step and what to do when one fails.
 
-## Use it from Go
+## Add it to your app
+
+Pass in two functions: one sends each model call to your provider, and one runs each tool or refuses it.
+
+### Go
 
 ```sh
 go get github.com/airheartdev/agent-tether@v0.1.0-rc.4
 ```
-
-You supply two functions. `Model` answers a model call, and `Tool` runs a tool or refuses it:
 
 ```go
 host := tether.Host{
@@ -74,7 +77,8 @@ host := tether.Host{
 	},
 	Tool: func(ctx context.Context, call tether.Call) (tether.ToolResult, tether.CallbackError) {
 		if call.Name != "lookup" {
-			return tether.ToolResult{Text: "That tool is not allowed.", IsError: true}, tether.CallbackError{}
+			refusal := tether.ToolResult{Text: "That tool is not allowed.", IsError: true}
+			return refusal, tether.CallbackError{}
 		}
 		return lookup(ctx, call.Arguments)
 	},
@@ -82,7 +86,53 @@ host := tether.Host{
 result, err := host.Run(ctx, input)
 ```
 
-[Models and tools](docs/models-and-tools.md) covers the rest. For Python or TypeScript, run the [local service](docs/service-and-clients.md).
+[Models and tools](docs/models-and-tools.md#embed-in-go) has the full setup.
+
+### Python
+
+```python
+from agent_tether import Client, ToolResult
+
+def run_tool(call):
+    if call.name != "lookup":
+        return ToolResult(text="That tool is not allowed.", is_error=True)
+    return ToolResult(text=lookup(call.arguments))
+
+client = Client("/tmp/agent-tether.sock")
+result = client.run_attempt(
+    profile="claude",
+    image=image_id,  # the image you built
+    input=task,
+    model_fn=ask_your_provider,
+    tool_fn=run_tool,
+)
+```
+
+### TypeScript
+
+```typescript
+import { AgentTetherClient } from "@airheartdev/agent-tether";
+
+const client = new AgentTetherClient("/tmp/agent-tether.sock");
+const result = await client.runAttempt({
+  profile: "claude",
+  image: imageId, // the image you built
+  input: task,
+  model: askYourProvider,
+  tool: async (call) => {
+    if (call.name !== "lookup") {
+      return { text: "That tool is not allowed.", isError: true };
+    }
+    return { text: await lookup(call.arguments) };
+  },
+});
+```
+
+Python and TypeScript talk to a [local service](docs/service-and-clients.md) that you start with `agent-tether serve`.
+
+### Any other language
+
+Run the `agent-tether` command. It sends [model calls to a URL and tool calls to a program](docs/models-and-tools.md), so you can write both in any language.
 
 ## Limits
 
@@ -95,9 +145,10 @@ result, err := host.Run(ctx, input)
 ## Documentation
 
 - **Start:** [Quickstart](docs/quickstart.md), [How it works](docs/how-it-works.md), [macOS](docs/macos.md)
-- **Build:** [Models and tools](docs/models-and-tools.md), [Sessions](docs/sessions.md), [Code mode](docs/code-mode.md), [Service and clients](docs/service-and-clients.md), [Usage and errors](docs/usage-and-errors.md), [Custom profiles](docs/custom-profiles.md)
+- **Build:** [Models and tools](docs/models-and-tools.md), [Sessions](docs/sessions.md), [Code mode](docs/code-mode.md), [Python and TypeScript](docs/service-and-clients.md), [Usage and errors](docs/usage-and-errors.md), [Custom profiles](docs/custom-profiles.md)
 - **Run:** [Production with gVisor](docs/production-gvisor.md), [Telemetry](docs/telemetry.md), [Images and releases](docs/images-and-releases.md), [Vendor terms](docs/vendor-terms.md)
-- **Security:** [Policy](SECURITY.md), [Threat model](docs/threat-model.md), [Protocol](PROTOCOL.md)
-- **Contribute:** [Testing](docs/testing.md), [Session internals](docs/session-internals.md), [CLI upgrades](docs/cli-upgrade.md), [Releases](docs/release.md), [Roadmap](ROADMAP.md), [Changelog](CHANGELOG.md)
+- **Security:** [Policy](SECURITY.md), [Threat model](docs/threat-model.md), [Review packet](SECURITY-REVIEW.md)
+- **Reference:** [Protocol](PROTOCOL.md), [Session internals](docs/session-internals.md), [Code mode internals](docs/code-mode-internals.md), [Service internals](docs/service-internals.md), [gVisor internals](docs/gvisor-internals.md)
+- **Contribute:** [Testing](docs/testing.md), [CLI upgrades](docs/cli-upgrade.md), [Releases](docs/release.md), [Roadmap](ROADMAP.md), [Changelog](CHANGELOG.md)
 
 Found a vulnerability? Read the [security policy](SECURITY.md) first. Licensed under [Apache-2.0](LICENSE).

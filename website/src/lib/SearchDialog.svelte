@@ -10,7 +10,9 @@
 	let failed = $state(false);
 	let query = $state('');
 	let active = $state(0);
-	const results = $derived(index ? search(index, query) : []);
+	/** Before you type: the first pages of the docs. */
+	const first = $derived(index?.filter(({ id }) => !id).slice(0, 7) ?? []);
+	const results = $derived(!index ? [] : query.trim() ? search(index, query) : first);
 	const href = (entry: SearchEntry) => docPath(entry.slug) + (entry.id ? `#${entry.id}` : '');
 
 	export async function open() {
@@ -91,7 +93,7 @@
 		<p role="status">
 			{#if failed}Search couldn’t load. Check your connection, then close this and open it again.
 			{:else if query.trim() && index && !results.length}No results for “{query.trim()}”.
-			{:else if results.length}{results.length} {results.length === 1 ? 'result' : 'results'}{/if}
+			{:else if results.length && query.trim()}{results.length} {results.length === 1 ? 'result' : 'results'}{/if}
 		</p>
 		<ul id="results" role="listbox" aria-label="Results">
 			{#each results as entry, i (entry.slug + '#' + entry.id)}
@@ -112,7 +114,8 @@
 		max-height: min(620px, calc(100dvh - 48px));
 		margin: 12vh auto auto;
 		padding: 0;
-		border: 1px solid var(--ink);
+		border: 1px solid var(--control);
+		border-radius: 12px;
 		background: var(--bg);
 		color: var(--ink);
 		overscroll-behavior: contain;
@@ -140,7 +143,7 @@
 		min-width: 0;
 		padding: 8px 12px;
 		border: 1px solid var(--control);
-		border-radius: 0;
+		border-radius: 8px;
 		background: transparent;
 		appearance: none;
 	}
@@ -170,7 +173,8 @@
 	}
 	li a {
 		display: block;
-		padding: 9px 10px;
+		padding: 9px 12px;
+		border-radius: 8px;
 		text-decoration: none;
 	}
 	li[aria-selected='true'] a {

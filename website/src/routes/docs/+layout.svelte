@@ -13,9 +13,14 @@
 <header>
 	<div class="bar">
 		<a class="name" href={resolve('/')}>AgentTether</a>
-		<button class="button menu" type="button" popovertarget="menu">Menu</button>
-		<button class={['button', !live && 'hide']} type="button" aria-keyshortcuts="/ Meta+K Control+K" onclick={() => search.open()}>Search</button>
+		<!-- Search needs JavaScript. Its place stays, so that nothing moves. -->
+		<button class={['search', !live && 'hide']} type="button" aria-keyshortcuts="/ Meta+K Control+K" onclick={() => search.open()}>
+			<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.500 10.500 3.500 3.500" /></svg>
+			<span>Search{" "}<span class="wide">the docs</span></span>
+			<kbd aria-hidden="true">/</kbd>
+		</button>
 		<a class="github" href="https://github.com/airheartdev/agent-tether">GitHub</a>
+		<button class="button menu" type="button" popovertarget="menu">Menu</button>
 	</div>
 </header>
 <div id="menu" popover bind:this={menu}>
@@ -28,7 +33,14 @@
 <SearchDialog bind:this={search} />
 
 <style>
+	:global(html) {
+		scroll-padding-top: calc(var(--bar) + 24px);
+	}
 	header {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		background: var(--bg);
 		border-bottom: 1px solid var(--rule);
 	}
 	.bar,
@@ -38,57 +50,111 @@
 		padding: 0 32px;
 	}
 	.bar {
-		display: flex;
+		display: grid;
+		grid-template-columns: 216px minmax(0, 420px) 1fr;
 		align-items: center;
-		gap: 20px;
-		height: 64px;
+		gap: 44px;
+		height: var(--bar);
 	}
 	.name {
-		margin-right: auto;
+		padding-left: 10px;
 		font-size: 18px;
 		font-weight: 650;
 		text-decoration: none;
 	}
+	.search {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 38px;
+		padding: 0 8px 0 12px;
+		border: 1px solid var(--control);
+		border-radius: 8px;
+		background: transparent;
+		color: var(--sub);
+		font-size: 15px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.search svg {
+		width: 16px;
+		height: 16px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.5;
+	}
+	kbd {
+		margin-left: auto;
+		min-width: 22px;
+		border: 1px solid var(--rule);
+		border-radius: 5px;
+		font: 13px/20px var(--mono);
+		text-align: center;
+	}
+	.github {
+		justify-self: end;
+	}
 	.menu {
 		display: none;
 	}
-	/* Search needs JavaScript. Its place stays, so that nothing moves. */
 	.hide {
 		visibility: hidden;
 	}
 	.columns {
 		display: grid;
-		grid-template-columns: 210px minmax(0, 1fr);
-		gap: 56px;
-		padding-top: 36px;
+		grid-template-columns: 216px minmax(0, 1fr);
+		gap: 44px;
 	}
 	.side {
 		position: sticky;
-		top: 24px;
+		top: var(--bar);
 		align-self: start;
-		max-height: calc(100dvh - 48px);
+		max-height: calc(100dvh - var(--bar));
 		overflow-y: auto;
-		padding: 2px 4px 24px;
+		overscroll-behavior: contain;
+		padding: 28px 0 32px;
+		scrollbar-width: thin;
 	}
 	#menu {
-		width: min(320px, calc(100vw - 36px));
-		max-height: calc(100dvh - 90px);
-		inset: 64px 18px auto auto;
+		width: min(340px, calc(100vw - 36px));
+		max-height: calc(100dvh - var(--bar) - 24px);
+		inset: calc(var(--bar) + 8px) 18px auto auto;
 		margin: 0;
-		padding: 18px;
-		border: 1px solid var(--ink);
+		padding: 12px;
+		border: 1px solid var(--control);
+		border-radius: 10px;
 		background: var(--bg);
 		color: var(--ink);
 		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.search:hover {
+			border-color: var(--ink);
+			color: var(--ink);
+		}
 	}
 	@media (max-width: 900px) {
 		.bar {
-			padding: 0 18px;
+			display: flex;
 			gap: 10px;
+			padding: 0 18px;
+		}
+		.name {
+			margin-right: auto;
+			padding: 0;
+		}
+		.search {
+			height: 40px;
+			padding: 0 14px 0 12px;
+		}
+		.wide,
+		kbd {
+			display: none;
 		}
 		.columns {
 			grid-template-columns: minmax(0, 1fr);
-			padding: 26px 18px 0;
+			padding: 0 18px;
 		}
 		.side {
 			display: none;
@@ -97,14 +163,14 @@
 			display: inline-block;
 		}
 	}
-	@media (max-width: 420px) {
+	@media (max-width: 480px) {
 		.github {
 			display: none;
 		}
 	}
 	@media (max-width: 360px) {
-		.bar .button {
-			padding: 8px 12px;
+		.search svg {
+			display: none;
 		}
 	}
 </style>

@@ -2,4 +2,59 @@
 
 Export traces and metrics with OpenTelemetry. It is off by default and never records prompts, model text or tool arguments.
 
-Telemetry is off by default (`Host.Telemetry == nil`). To export traces and metrics, construct an adapter with `github.com/airheartdev/agent-tether/otel` (`otel.New(otel.WithTracerProvider(...), otel.WithMeterProvider(...))`) and assign it to `Host.Telemetry` (start and shutdown wait budgets can be tuned via `otel.WithStartTimeout` and `otel.WithShutdownTimeout`; telemetry start hooks, asynchronous span export and recorder abandonment run on separate bounded worker pools independently of the attempt deadline so blocked hooks, exporters or abandoners cannot hang launch, dispatch, cancellation or teardown, and an attempt-span start timeout suppresses child spans while retaining metrics; recorder abandonment pre-reserves bounded cleanup-pool capacity before starting recorders and late-starting or abandoned spans pre-reserve bounded end-pool cleanup slots independent of closed attempt queues, shedding new recorders or spans if those pools saturate so started recorders and spans are never lost or leaked and tracing recovers once cleanup and exports drain). Attach opaque per-attempt metadata (such as `tenant`, `session` or `request_id`) on the host context with `WithTelemetryMetadata(ctx, meta)` and join an upstream distributed trace with `WithTraceparent(ctx, traceparent)` (or `otel.ContextWithTraceparent`). Metadata and traceparent values stay strictly on the host and are never sent into the sandbox. Each attempt produces a single `agent_tether.attempt` trace (parented under any supplied W3C `traceparent`) with child spans for `agent_tether.startup`, `agent_tether.model_call` and `agent_tether.tool_call`, alongside counters and histograms for attempts, startup latency, model calls, tool calls, limit hits (`turns`, `frame_size`, `attachment_count`, `attachment_size`, `attachment_total_size`, `concurrency`, `oom`, `lease`, `deadline`, `egress`) and refusals (including sanitized preflight config, input, authority, attachment-limit and frame-size rejections). Prompts, model text, content-derived token counts, tool arguments, tool outputs, model-generated call IDs, unverified runner labels, raw exception messages and credentials are never recorded in telemetry.
+## Turn it on
+
+```go
+telemetry, err := otel.New(
+	otel.WithTracerProvider(tracerProvider),
+	otel.WithMeterProvider(meterProvider),
+)
+if err != nil {
+	return err
+}
+host.Telemetry = telemetry
+```
+
+Import `github.com/airheartdev/agent-tether/otel`. With `Host.Telemetry` left empty, nothing is recorded.
+
+This covers attempts you run from Go. Sessions, the command line and the local service do not export telemetry yet.
+
+## What you get
+
+Each attempt makes one trace:
+
+- `agent_tether.attempt`
+  - `agent_tether.startup`
+  - `agent_tether.model_call`
+  - `agent_tether.tool_call`
+
+Counters and histograms cover attempts, startup time, model calls, tool calls, limit hits and refusals. Refusals include configuration, input, authority, attachment and frame-size errors found before launch.
+
+A limit hit has one of these names: `turns`, `frame_size`, `attachment_count`, `attachment_size`, `attachment_total_size`, `concurrency`, `oom`, `lease`, `deadline` or `egress`.
+
+## Add your own context
+
+```go
+ctx = tether.WithTelemetryMetadata(ctx, map[string]string{"tenant": "acme", "request_id": id})
+ctx = tether.WithTraceparent(ctx, traceparent) // join a trace that is already running
+```
+
+These values stay on the host and never enter the sandbox. `otel.ContextWithTraceparent` also joins a trace, and returns an error if the value is not valid.
+
+## What is never recorded
+
+- prompts and model text
+- token counts derived from content
+- tool arguments and tool outputs
+- call IDs that the model made up
+- labels from the runner that were not verified
+- raw exception messages
+- credentials
+
+## If your exporter hangs
+
+A slow or blocked exporter cannot hang a run. Starting spans, exporting them and abandoning recorders each run on their own bounded worker pool, apart from the attempt's deadline. Set the waits with `otel.WithStartTimeout` and `otel.WithShutdownTimeout`.
+
+- If the attempt's span does not start in time, its child spans are skipped. Metrics are kept.
+- If the cleanup pools fill up, new recorders and spans are dropped. Ones that already started are never lost or leaked. Each reserves its place in cleanup before it starts.
+- Tracing recovers once cleanup and exports drain.

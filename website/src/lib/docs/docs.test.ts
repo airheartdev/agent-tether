@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { createDocs } from './docs.ts';
 import { manifest } from './manifest.ts';
+import type { Doc } from './types.ts';
 
 const clone = '```sh\ngit clone --branch v1.0.0 https://example.com/x\n```\n';
 
@@ -17,10 +18,11 @@ function repo(files: Record<string, string>) {
 	return root;
 }
 const pages = (...names: string[]) => [
-	{ title: 'All', docs: ['quickstart', ...names].map((slug) => ({ slug, title: slug, file: `docs/${slug}.md` })) }
+	{ title: 'All', docs: ['quickstart', ...names].map((slug) => ({ slug, title: slug, file: `docs/${slug}.md`, about: '' })) }
 ];
+const whole = (doc: Doc) => doc.intro + doc.html;
 const html = async (body: string, files: Record<string, string> = {}) =>
-	(await createDocs(repo({ 'docs/a.md': body, ...files }), '/base', pages('a')).loadDoc('a')).html;
+	whole(await createDocs(repo({ 'docs/a.md': body, ...files }), '/base', pages('a')).loadDoc('a'));
 
 test('a link to a page goes to the site, with its anchor', async () => {
 	expect(await html('[q](quickstart.md#quickstart)')).toContain('href="/base/docs/quickstart/#quickstart"');
@@ -72,7 +74,20 @@ test("this repository's pages all render", async () => {
 	const docs = createDocs(resolve('..'), '/agent-tether');
 	expect(docs.release()).toMatch(/^v\d/);
 	expect(docs.buildCommands()).toContain('make image PROFILE=claude');
+	expect((await docs.appExamples()).map(({ language }) => language)).toEqual(['Go', 'Python', 'TypeScript']);
 	for (const { slug } of manifest.flatMap((group) => group.docs)) {
-		expect((await docs.loadDoc(slug)).html, slug).toContain('<h1');
+		expect((await docs.loadDoc(slug)).intro, slug).toContain('<h1');
 	}
+});
+test('a GitHub alert is a callout, and an ordinary quote is not', async () => {
+	const out = await html('> [!WARNING]\n> Do **not** run [it](quickstart.md).\n\n> said <b>they</b>');
+	expect(out).toContain('<div class="alert warning"><p class="label">Warning</p><p>Do <strong>not</strong> run <a href="/base/docs/quickstart/">it</a>.</p>');
+	expect(out).toContain('<blockquote><p>said &#60;b&#62;they');
+	expect(out).not.toContain('[!');
+});
+test('the introduction ends where the first section starts', async () => {
+	const doc = await createDocs(repo({ 'docs/a.md': '# A\n\nintro\n\n## Two\n\ntext' }), '', pages('a')).loadDoc('a');
+	expect(doc.intro).toContain('intro');
+	expect(doc.intro).not.toContain('Two');
+	expect(doc.html).toMatch(/^<h2 id="two">/);
 });

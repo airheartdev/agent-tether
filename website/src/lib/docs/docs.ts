@@ -14,6 +14,8 @@ export interface Docs {
 	searchIndex(): SearchEntry[];
 	/** The release tag that the install commands name. */
 	release(): string;
+	/** The README's example for each language, colored. */
+	appExamples(): Promise<{ language: string; html: string }[]>;
 	/** The quickstart's commands that get the source and build the image. */
 	buildCommands(): string;
 }
@@ -38,7 +40,7 @@ function blockText(token: Token): string {
 	if (token.type === 'list') {
 		return (token as Tokens.List).items.map((item) => item.tokens.map(blockText).join(' ')).join(' ');
 	}
-	if (token.type === 'blockquote') return (token.tokens ?? []).map(blockText).join(' ');
+	if (token.type === 'blockquote') return (token.tokens ?? []).map(blockText).join(' ').replace(/^\[!\w+\]\s*/, '');
 	return 'tokens' in token && token.tokens ? plain(token.tokens) : 'text' in token ? String(token.text) : '';
 }
 
@@ -102,7 +104,7 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 		return `${REPO}/${kind}/main/${file.replace(/\/$/, '')}${hash === undefined ? '' : `#${hash}`}`;
 	}
 
-	async function render(page: Page): Promise<string> {
+	async function render(page: Page): Promise<[intro: string, sections: string]> {
 		const code = new Map<Token, string>();
 		const jobs: Promise<void>[] = [];
 		parser.walkTokens(page.tokens, (token) => {
@@ -113,6 +115,7 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 		await Promise.all(jobs);
 
 		let tables = 0;
+		const alert = /^\[!(NOTE|IMPORTANT|WARNING)\]\n?/;
 		const renderer = new Marked({
 			gfm: true,
 			renderer: {
@@ -127,6 +130,15 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 					const anchor =
 						token.depth === 1 ? '' : ` <a class="anchor" href="#${heading.id}" aria-label="Link to ${escape(heading.text)}">#</a>`;
 					return `<h${token.depth} id="${heading.id}">${inner}${anchor}</h${token.depth}>\n`;
+				},
+				// GitHub's alerts: a quote whose first line is [!NOTE], [!IMPORTANT] or [!WARNING].
+				blockquote(token) {
+					const first = token.tokens[0];
+					const kind = first?.type === 'paragraph' ? alert.exec(first.text)?.[1] : undefined;
+					if (!kind) return `<blockquote>${this.parser.parse(token.tokens)}</blockquote>\n`;
+					const label = kind[0] + kind.slice(1).toLowerCase();
+					const inner = this.parser.parse(new Marked({ gfm: true }).lexer(token.text.replace(alert, '')));
+					return `<div class="alert ${kind.toLowerCase()}"><p class="label">${label}</p>${inner}</div>\n`;
 				},
 				link(token) {
 					return `<a href="${escape(link(page, token.href))}">${this.parser.parseInline(token.tokens)}</a>`;
@@ -143,25 +155,33 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 				}
 			}
 		});
-		return renderer.parser(page.tokens);
+		const cut = page.tokens.findIndex((token) => page.headings.get(token)?.depth === 2);
+		const [intro, sections] = cut < 0 ? [page.tokens, []] : [page.tokens.slice(0, cut), page.tokens.slice(cut)];
+		return [renderer.parser(intro), renderer.parser(sections)];
 	}
 
 	return {
 		listDocs: () =>
-			manifest.map(({ title, docs }) => ({ title, docs: docs.map(({ slug, title }) => ({ slug, title })) })),
+			manifest.map(({ title, docs }) => ({ title, docs: docs.map(({ slug, title, about }) => ({ slug, title, about })) })),
 
 		async loadDoc(slug) {
 			const page = pages.get(slug);
 			if (!page) throw new Error(`no page named ${slug}`);
 			const at = entries.findIndex((entry) => entry.slug === slug);
 			const near = (entry?: { slug: string; title: string }) => entry && { slug: entry.slug, title: entry.title };
+			const [intro, html] = await render(page);
+			const headings = [...page.headings.values()];
+			const sections = headings.filter(({ depth }) => depth === 2);
+			const both = headings.filter(({ depth }) => depth === 2 || depth === 3);
 			const first = page.tokens.find((token) => token.type === 'paragraph');
 			return {
 				slug,
 				title: page.title,
 				description: first ? plain((first as Tokens.Paragraph).tokens).replace(/\s+/g, ' ').slice(0, 200) : '',
-				html: await render(page),
-				toc: [...page.headings.values()].filter(({ depth }) => depth === 2 || depth === 3),
+				intro,
+				html,
+				// A long list does not help anyone find a section.
+				toc: both.length > 24 ? sections : both,
 				prev: near(entries[at - 1]),
 				next: near(entries[at + 1]),
 				source: `${REPO}/blob/main/${page.file}`
@@ -198,6 +218,18 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 			);
 			if (tags.size !== 1) throw new Error(`the commands name different releases: ${[...tags].join(', ')}`);
 			return [...tags][0]!;
+		},
+
+		appExamples() {
+			const section = read('README.md').split('\n## Add it to your app\n')[1]?.split('\n## ')[0] ?? '';
+			return Promise.all(
+				['Go', 'Python', 'TypeScript'].map(async (language) => {
+					const lang = language.toLowerCase();
+					const code = new RegExp('```' + lang + '\\n([\\s\\S]*?)\\n```').exec(section)?.[1];
+					if (!code) throw new Error(`README.md: "Add it to your app" has no ${language} example`);
+					return { language, html: await highlight(code, lang) };
+				})
+			);
 		},
 
 		buildCommands() {

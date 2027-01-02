@@ -86,7 +86,7 @@
 			<i class="wall one"></i><i class="wall two"></i><i class="wall three"></i><i class="wall four"></i>
 			<span class="gap model" bind:this={modelGap}></span><span class="gap tool" bind:this={toolGap}></span><span class="gate" bind:this={gate}></span>
 			<img bind:this={picture} class={{ hide: drawn }} src={still} alt="" width="620" height="460" />
-			<p class="name"><b>Sandbox</b> Your API keys stay outside</p>
+			<p class="name">Sandbox</p>
 			<p class="status">{run.status}</p>
 		</div>
 		<fieldset class="models" disabled={!live}>
@@ -107,12 +107,18 @@
 	</div>
 </section>
 
-<section class="wrap log">
-	<div class="head">
+<section class="wrap grid log">
+	<div>
 		<h2>What your code saw</h2>
-		<button class={['button', !live && 'hide']} type="button" bind:this={again} onclick={restart}>Run again</button>
+		<p>An example run with a stand-in model and tool. Nothing leaves this page.</p>
+		<div class="controls">
+			<button class={['button', !live && 'hide']} type="button" bind:this={again} onclick={restart}>Run again</button>
+			{#if drawn}
+				<button class="pause" type="button" data-motion={paused ? 'off' : 'on'} onclick={() => scene?.settle((paused = !paused))}>{paused ? 'Resume motion' : 'Pause motion'}</button>
+			{/if}
+		</div>
 	</div>
-	<div aria-live="polite">
+	<div class="wide" aria-live="polite">
 		<dl>
 			{#each run.log as line (line.call)}
 				<div>
@@ -121,12 +127,6 @@
 				</div>
 			{/each}
 		</dl>
-	</div>
-	<div class="note">
-		<p>An example run with a stand-in model and tool. Nothing leaves this page.</p>
-		{#if drawn}
-			<button class="pause" type="button" onclick={() => scene?.settle((paused = !paused))}>{paused ? 'Resume motion' : 'Pause motion'}</button>
-		{/if}
 	</div>
 </section>
 
@@ -159,7 +159,8 @@
 		left: 32px;
 		top: 32px;
 		bottom: 32px;
-		width: 56%;
+		/* Leaves the third column, where the sockets start, and a gap before it. */
+		width: 50%;
 	}
 	.box i {
 		position: absolute;
@@ -234,9 +235,6 @@
 	}
 	.name {
 		top: 16px;
-	}
-	.name b {
-		display: block;
 		font-weight: 600;
 	}
 	.status {
@@ -245,7 +243,8 @@
 	.models,
 	.tools {
 		position: absolute;
-		left: calc(56% + 200px);
+		/* The third column of .grid. */
+		left: calc((100% - 160px) * 2 / 3 + 128px);
 		margin: 0;
 		padding: 0;
 		border: 0;
@@ -320,7 +319,7 @@
 	}
 
 	.log {
-		padding-top: 28px;
+		padding-top: 56px;
 	}
 	.pause {
 		padding: 0;
@@ -328,42 +327,42 @@
 		background: none;
 		cursor: pointer;
 		text-decoration: underline;
+		text-decoration-color: var(--control);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 4px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.pause:hover {
+			text-decoration-color: var(--ink);
+			text-decoration-thickness: 2px;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.pause {
 			display: none;
 		}
 	}
-	.head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		max-width: 820px;
-		margin-bottom: 12px;
-	}
 	h2 {
-		font-size: 19px;
+		margin-bottom: 12px;
+		font-size: 23px;
 	}
-	.note {
+	.controls {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 20px;
-		color: var(--sub);
-		font-size: 15px;
+		align-items: center;
+		gap: 8px 20px;
+		margin-top: 20px;
 	}
 	dl {
-		max-width: 820px;
 		/* Room for all four lines, so the page below does not move. */
-		min-height: 172px;
-		margin: 0 0 16px;
+		min-height: 184px;
+		margin: 0;
 	}
 	dl div {
 		display: grid;
-		grid-template-columns: 42% 1fr;
-		gap: 14px;
-		padding: 8px 0;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 48px;
+		padding: 10px 0;
 		border-top: 1px solid var(--rule);
 	}
 	dd {
@@ -457,13 +456,19 @@
 			right: 0;
 			top: 92px;
 		}
+		.log {
+			padding-top: 40px;
+		}
+		dl div {
+			gap: 14px;
+		}
 		dl {
 			min-height: 250px;
 		}
 	}
 	@media (max-width: 420px) {
 		.status {
-			top: 58px;
+			top: 38px;
 			bottom: auto;
 			left: 18px;
 			right: auto;

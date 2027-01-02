@@ -4,7 +4,7 @@ export interface DocLink {
 }
 export interface DocGroup {
 	title: string;
-	docs: DocLink[];
+	docs: (DocLink & { about: string })[];
 }
 export interface Heading {
 	id: string;
@@ -13,6 +13,9 @@ export interface Heading {
 }
 export interface Doc extends DocLink {
 	description: string;
+	/** The page's title and everything before its first section. */
+	intro: string;
+	/** The sections. */
 	html: string;
 	toc: Heading[];
 	prev?: DocLink;
