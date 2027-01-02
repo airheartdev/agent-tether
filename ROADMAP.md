@@ -8,9 +8,11 @@ AgentTether today runs one short attempt: the host rebuilds every request, one r
 
 The current attempt mode stays the default and keeps working unchanged.
 
+**Restrictions are defaults, not requirements.** AgentTether starts locked down, and the host can open it up: network, files and web tools are all the host's choice. A closed network is never required.
+
 ## Guarantees in session mode
 
-Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1.0-rc.3.
+Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1.0-rc.3, unless the host turns on something from group 6.
 
 | ID | Attempt mode (default) | Session mode |
 |---|---|---|
@@ -20,7 +22,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 | G4 | One request is outstanding at a time. | Several requests may be in flight (the main agent and its subagents), and the host may send messages into the session at any time. |
 | G5 | Authority is revocable; a lease lasts at most 5 minutes. | Authority stays revocable; the lease is renewed through the Authority up to an operator-set ceiling (D7). |
 | G6 | A question stop ends the attempt. | Questions are host tools and do not end the session. |
-| G7–G10 | No network, pinned images, exit and OOM evidence, bounded resources. | Unchanged; limits become configurable under hard ceilings (D2). |
+| G7–G10 | No network by default (N2), pinned images, exit and OOM evidence, bounded resources. | The same; limits become configurable under hard ceilings (D2). |
 
 ## Priority order
 
@@ -30,7 +32,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 - **S2 Reattach.** A replacement host process reattaches to a running box after a restart or deploy. Opt-in: a host may drain instead (for example, one that drains its old workers on deploy).
 - **S3 Concurrent requests.** Several model requests may be in flight; the host attributes each to the agent or subagent that sent it.
 - **S5 Pause, resume and terminate (owner ruling 2026-12-21; replaces cancel).** Stop is a host-only pause and terminate is clean `shutdown`. `Pause()` stops dispatching while already-dispatched model and tool callbacks run to completion with their replies held and new `infer`/`tool` requests and `SendMessage` messages queue in arrival order; `Resume()` writes held replies, dispatches queued requests and delivers queued messages in order; every reply, request dispatch, message and `OnIdle` notification waits in one arrival-ordered owner outbox behind one pause gate; each request id has one terminal state (`active -> replied | errored`, first terminal event wins); heartbeats, deadlines and runner frames keep being serviced while paused; a pause longer than the configurable maximum (default 30 minutes) ends cleanly with `shutdown`; each profile's CLI request timeout is configured above the maximum pause; and the runner has no `cancel`/`cancelled` frames or interrupt code.
-- **S4 Native CLI features.** The CLI's own context management and built-in tools are allowed as an opt-in. Built-in tools that need the network stay off.
+- **S4 Native CLI features.** The CLI's own context management and built-in tools are allowed as an opt-in. Built-in tools that need the network are off by default, and N3 lets the host turn them on.
 
 ### 2. Core plumbing
 
@@ -67,6 +69,15 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 - **F1** Freeze protocol v1, after code mode lands.
 - **F3** OpenTelemetry with a content-free guarantee: no prompt, model text, tool data or error text in any span or log; spans join a host `traceparent`.
 - **F2, F5** Supply chain, OpenTelemetry, vendor-terms guidance and threat model.
+
+### 6. Files, network and web
+
+Each of these is off until the host turns it on, in attempt mode and session mode alike.
+
+- **N1 Folder access.** The host shares folders it names with the sandbox, read-only unless it allows writing.
+- **N2 Network access.** The host chooses no network (the default), a list of allowed sites, or the open web. The list is optional. The choice also covers programs in code mode. The host can log requests either way.
+- **N3 Built-in web search and fetch.** The CLI's own web tools, as a separate setting. Tools that run in the sandbox follow the N2 choice. Search that runs on the model provider's servers has its own switch, because the host can turn it on or off but cannot check each search.
+- **N4 Code mode in more places.** Code mode also works in sessions and under gVisor.
 
 ## Not ruled on yet
 

@@ -90,7 +90,7 @@ Each `SessionModelRequest` has an `Attribution` that says whether the main agent
 
 ## Use the CLI's own features
 
-Set `SessionInput.NativeFeatures = true` to turn on the CLI's own context management and its built-in local tools. These run inside the sandbox and do not go through your `Tool` function. Built-in network tools and the provider's server-side tools stay off.
+Set `SessionInput.NativeFeatures = true` to turn on the CLI's own context management and its built-in local tools. These run inside the sandbox and do not go through your `Tool` function. In this release, built-in network tools and the provider's server-side tools are off.
 
 ## Keep Codex tool results short
 
