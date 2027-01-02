@@ -2,7 +2,7 @@
 
 AgentTether runs a coding agent's own CLI (Claude Code or Codex) inside a container that has no network and no credentials, while your Go program makes every model call and runs every tool. Use it when you want the agent's own loop but cannot give it your API key, the internet or a free hand on the host.
 
-It is a prerelease: `go get github.com/airheartdev/agent-tether@v0.1.0-rc.4`. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor). It has not been tested on a production server, and no release is supported for production use.
+It is a prerelease: `go get github.com/airheartdev/agent-tether@v0.1.0-rc.5`. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor). It has not been tested on a production server, and no release is supported for production use.
 
 The host owns credentials, application policy and side effects. The sandbox receives synthetic credentials for a local listener. No release includes a container image: adopters build their own from vendor distributions and must comply with each CLI's [terms](docs/vendor-terms.md).
 
@@ -15,7 +15,7 @@ Build on a Linux Docker host (arm64 or amd64), or on macOS with Docker Desktop, 
 Get the source at the release tag:
 
 ```sh
-git clone --branch v0.1.0-rc.4 https://github.com/airheartdev/agent-tether
+git clone --branch v0.1.0-rc.5 https://github.com/airheartdev/agent-tether
 cd agent-tether
 ```
 
@@ -256,13 +256,13 @@ Each release artifact (`agent-tether-release-linux-<arch>`) holds the runner bin
 (cd release-amd64 && sha256sum -c SHA256SUMS-linux-amd64.txt)
 bash scripts/verify-release.sh \
   --repo airheartdev/agent-tether \
-  --release-tag v0.1.0-rc.4 \
+  --release-tag v0.1.0-rc.5 \
   --binary release-amd64/agent-tether-runner-linux-amd64
 
 # Equivalent standard command:
 gh attestation verify release-amd64/agent-tether-runner-linux-amd64 \
   --repo airheartdev/agent-tether \
-  --cert-identity "https://github.com/airheartdev/agent-tether/.github/workflows/release.yml@refs/tags/v0.1.0-rc.4" \
+  --cert-identity "https://github.com/airheartdev/agent-tether/.github/workflows/release.yml@refs/tags/v0.1.0-rc.5" \
   --cert-oidc-issuer "https://token.actions.githubusercontent.com"
 ```
 

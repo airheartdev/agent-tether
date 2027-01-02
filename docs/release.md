@@ -1,6 +1,6 @@
 # Release checklist
 
-What a release is, what has to be set up before the first one, and how a consumer checks it. The release workflow is `.github/workflows/release.yml`. It has never run for a tag: `v0.1.0-rc.3` was tagged before the workflow existed.
+What a release is, what has to be set up before the first one, and how a consumer checks it. The release workflow is `.github/workflows/release.yml`. It first ran for a tag at `v0.1.0-rc.4`; `v0.1.0-rc.3` was tagged before the workflow existed.
 
 ## What pushing a `v*` tag publishes
 
@@ -53,7 +53,7 @@ A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod
 Needs `gh` (signed in). Use the scripts of a checkout you trust.
 
 ```sh
-TAG=v0.1.0-rc.4; ARCH=amd64
+TAG=v0.1.0-rc.5; ARCH=amd64
 gh run list --repo airheartdev/agent-tether --workflow release.yml --branch "$TAG"
 gh run download <run-id> --repo airheartdev/agent-tether \
   --name "agent-tether-release-linux-$ARCH" --dir "release-$ARCH"

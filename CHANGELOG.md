@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## v0.1.0-rc.5
+
+A release candidate, with the same code as v0.1.0-rc.4. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** No release is supported for production use, and the independent security review is still pending. What is supported, and the known limitation with Codex, are as in v0.1.0-rc.4.
+
 - **A release has the `agent-tether` command,** for macOS and Linux on `arm64` and `amd64`, so a program that uses its service does not need Go. `release.yml` builds it on two systems, compares the bytes, starts it, and attests it as it does the runner. `scripts/build-command.sh` builds the same file.
+- Two tests no longer fail on a slow Mac.
 
 ## v0.1.0-rc.4
 
