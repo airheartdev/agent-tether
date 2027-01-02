@@ -30,20 +30,19 @@ No signing key or repository secret is needed.
 
 1. In `CHANGELOG.md`, name the version, say what has not been tested, and check the list of breaking changes. Make the versions in `clients/python/pyproject.toml` and `clients/typescript/package.json` agree with it.
 2. Check the pinned Go toolchain: `GO_VERSION` in `release.yml` and the `toolchain` line in `go.mod` (the `go` line is the oldest version a consumer may use). The runner binary contains the standard library of that exact version, so take the newest patch release.
-3. Run `make test` (with `python3` and Node 22.18 or later, after `npm --prefix clients/typescript ci`), then the container suite as in the README under both `runc` and `runsc`.
+3. Run `make test` (with `python3` and Node 22.18 or later, after `npm --prefix clients/typescript ci`), then the container suite as in [Testing](testing.md) under both `runc` and `runsc`.
 4. Get a green `verify.yml` run on the exact commit to be tagged. It starts real boxes under the pinned gVisor on both architectures, and `release.yml` refuses a commit without one.
 5. Start `release.yml` by hand on that commit. Without a tag it builds, rebuilds and compares, and writes the SBOMs, but it does not attest or upload.
 6. Create and push the tag.
 
 The published `main` shares no commit with the development history. A release is one new commit on top of the published `main` that holds the whole release tree; the development history is not published.
 
-`v1.0.0` waits for the independent security review ([SECURITY-REVIEW.md](../SECURITY-REVIEW.md)).
-
 ## After the tag
 
 1. Both matrix jobs have to be green. They publish independently, so one architecture can be out while the other failed.
 2. Verify the release as a consumer, from another machine (below).
-3. If the runner binary should outlive the 90 days, attach it and its checksums to a GitHub Release.
+3. Publish the docs site, [agenttether.dev](https://agenttether.dev), from `main`. Its install commands name a release, so `site.yml` fails on `main` while that tag does not exist. Once it is green, run `npm ci --ignore-scripts && npm run build && npx wrangler@4.177.0 deploy` in `website/`, signed in to the Cloudflare account that holds the domain. Check that the home page shows the new version. `website/www` redirects `www.agenttether.dev` there and needs a deploy only when it changes.
+4. If the runner binary should outlive the 90 days, attach it and its checksums to a GitHub Release.
 
 A bad release is not repaired by moving its tag. Add a `retract` line to `go.mod` and publish a new version.
 
@@ -63,7 +62,7 @@ bash scripts/verify-release.sh --repo airheartdev/agent-tether --release-tag "$T
   --binary "release-$ARCH/agent-tether-runner-linux-$ARCH"
 ```
 
-Always pass `--release-tag`: it requires a certificate issued to `release.yml` at exactly that tag, and without it any release tag is accepted. The checksums alone prove nothing about the origin, because they come from the same place as the files. The equivalent plain `gh attestation verify` command, and how to rebuild the runner and compare it, are in the [README](../README.md#supply-chain-and-reproducible-builds-f2).
+Always pass `--release-tag`: it requires a certificate issued to `release.yml` at exactly that tag, and without it any release tag is accepted. The checksums alone prove nothing about the origin, because they come from the same place as the files. The equivalent plain `gh attestation verify` command, and how to rebuild the runner and compare it, are in the [images and releases guide](images-and-releases.md#what-a-release-contains).
 
 ## Supported platforms
 
@@ -75,4 +74,4 @@ Always pass `--release-tag`: it requires a certificate issued to `release.yml` a
 | Native Windows | Unsupported and not checked in CI. The Docker starter refuses it |
 | The box (runner and images) | `linux/arm64` and `linux/amd64`; code mode needs `runc` and is `linux/arm64` only (`ErrCodeModeArch` otherwise) |
 
-No release is supported for production use yet ([SECURITY.md](../SECURITY.md)). The profiles have been exercised only with synthetic callbacks, so the README's warning not to use production credentials still holds.
+No release is supported for production use yet ([SECURITY.md](../SECURITY.md)). The profiles have been exercised only with synthetic callbacks.

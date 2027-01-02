@@ -3943,7 +3943,7 @@ func TestInsecureDevLaunchCarriesTheSeed(t *testing.T) {
 	require.Equal(t, RenderSeed(seed)+"\n", build("codex", in))
 }
 
-// README.md, "Developer mode": code mode is refused outside the container, so a
+// docs/macos.md, "Developer mode": code mode is refused outside the container, so a
 // code-mode profile is refused when it is built, and not run without its policy.
 func TestInsecureDevProfileRefusesCodeModeProfiles(t *testing.T) {
 	starter, err := NewInsecureDevStarter(InsecureDevOptions{ConfirmInsecureDev: true, Executable: "claude"})

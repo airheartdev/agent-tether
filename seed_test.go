@@ -638,7 +638,7 @@ func (p *pipePair) Close() error {
 	return nil
 }
 
-// README.md, "Embed in Go": a seed that is not valid is reported as ErrSeed.
+// docs/sessions.md, "Start from an earlier conversation": a seed that is not valid is reported as ErrSeed.
 // Content that is only white space, or has white space JSON does not know, is
 // not JSON.
 func TestSeedToolResultWithBlankContentIsRejected(t *testing.T) {

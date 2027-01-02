@@ -25,7 +25,7 @@ func finishedSession(res SessionResult, err error) *Session {
 	return s
 }
 
-// README.md, session mode, "SendMessage and Shutdown acceptance": Shutdown
+// docs/session-internals.md, session mode, "SendMessage and Shutdown acceptance": Shutdown
 // waits for session termination and the completion fence or the caller's ctx,
 // whichever ends first. A session that has already terminated with every
 // callback returned ended first, so Shutdown and Terminate return its result

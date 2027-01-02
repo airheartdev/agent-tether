@@ -56,7 +56,7 @@ func teardownHost(inst Instance, model Model, cfg Config) Host {
 	}
 }
 
-// README.md "Grace-bounded teardown": attempt refusalPending enforces
+// docs/session-internals.md "Grace-bounded teardown": attempt refusalPending enforces
 // Config.Grace through one teardown deadline. A refusal whose frame the box
 // never takes must still end the attempt at that deadline, and with the
 // refusal as its error, whether the box then leaves its output open or
@@ -105,7 +105,7 @@ func TestAttemptRefusalDeadlineSurvivesWriteFailure(t *testing.T) {
 	}
 }
 
-// README.md "Grace-bounded teardown": a write the box cannot take moves the
+// docs/session-internals.md "Grace-bounded teardown": a write the box cannot take moves the
 // attempt to draining, and draining is bounded by Config.Grace like every
 // other teardown. Here the box stops reading, the heartbeat queue fills and
 // a heartbeat is rejected at the queue, while the box keeps its output open.
@@ -193,7 +193,7 @@ func (a *holdingAuthority) CheckLease(ctx context.Context) error {
 	return a.grant.CheckLease(ctx)
 }
 
-// README.md "Grace-bounded teardown": a failed write drains the attempt, and
+// docs/session-internals.md "Grace-bounded teardown": a failed write drains the attempt, and
 // the attempt then ends as a transport failure when the box goes away or the
 // teardown deadline passes. That transport failure must still say why the
 // write failed, without becoming a different kind of failure for the error

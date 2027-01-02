@@ -1,18 +1,18 @@
-# Production runtime guide: gVisor (`runsc`)
+# Production with gVisor
 
-gVisor (`runsc`) is the default container runtime for AgentTether and is required in production (`DefaultProductionRuntime = RuntimeRunsc`). While `runc` uses the host Linux kernel directly (mitigated with Landlock, seccomp, private cgroup v2 and dropped capabilities), `runsc` intercepts guest syscalls in a user-space kernel (Sentry), adding a strong defense-in-depth boundary between the isolated agent process and the host kernel.
-
-Production deployments must run on `runsc` with OCI seccomp enforcement enabled. Host-kernel `runc` is not a production runtime: it runs only for local development with the operator's explicit opt-out, given once to runtime admission (`-runtime runc -allow-runc` on `agent-tether`, `RuntimePolicy{AllowRunc: true}.Admit("runc")` in Go, `service.Options.AllowRunc` for the service). Without that opt-out, requesting `runc` fails closed with `ErrConfig` and `ErrRuntimePinned` before any profile is built. When `AGENT_TETHER_PRODUCTION` is set, `runc` is refused the same way even with the opt-out, and code mode, whose local tools need `runc` confinement, is refused until it runs under `runsc`. The opt-in `insecure-dev` no-container runtime is insecure, is for local development only, and is refused whenever `AGENT_TETHER_PRODUCTION` is set.
+gVisor (`runsc`) is the default runtime and the only one allowed in production. It gives the agent its own kernel in user space, so the agent does not reach your host's kernel directly.
 
 ## Host prerequisites
 
-1. Dedicated Linux host or VM running Docker Engine with gVisor `runsc` registered as a container runtime.
-2. Verified pinned gVisor release (`release-20261214.0` on `aarch64` or `x86_64`, matching the `gvisor_sha512` values in `.github/workflows/verify.yml`).
-3. Private, locally built AgentTether profile images pinned by immutable `sha256:` image digest (`G8`).
+You need:
 
-### Install and verify gVisor (`runsc`)
+- a Linux host or VM used only for this, with Docker Engine
+- gVisor `release-20261214.0`, on `aarch64` or `x86_64`
+- your own [profile images](images-and-releases.md), named by their `sha256:` digest
 
-Download the pinned release archive, verify its SHA-512 checksum before unpacking, and register `runsc` with `--oci-seccomp` enabled. The example below is for `aarch64`; on `x86_64` use the `x86_64` archive path and the `x86_64` `gvisor_sha512` value from `.github/workflows/verify.yml`:
+## Install gVisor
+
+This downloads the pinned release, checks it, and registers it with Docker. It is for `aarch64`. On `x86_64`, change the path and use the `x86_64` value of `gvisor_sha512` in `.github/workflows/verify.yml`.
 
 ```sh
 (
@@ -26,70 +26,97 @@ Download the pinned release archive, verify its SHA-512 checksum before unpackin
 )
 ```
 
-`--oci-seccomp` is mandatory. Without it, the outer seccomp filter (`internal/isolation/seccomp.json`) is not enforced by gVisor and the runner's startup preflight fails closed with `ErrSandbox`. Write any other `runsc` flag as `--flag=value`, also a boolean one (`--debug=true`): the host does not know which flags take a separate value, so it refuses an argument list in which `--oci-seccomp` could be the value of the flag before it.
-
-## Selecting `runsc` in AgentTether
-
-Omitting the runtime selects `runsc` at every production entry point: `agent-tether` without `-runtime`, and in Go the zero `AdmittedRuntime` (`Builtin(id, AdmittedRuntime{}, label, cfg)`, `BuiltinForArch`, `Profile`, `WarmPoolConfig` and `Isolation`). `Builtin` pins its `Docker` starter to the admitted runtime (`Docker{RequireRuntime: RuntimeRunsc}`), which refuses a `runc` box, and so does the zero `Docker{}`. Naming `runsc` explicitly (`RuntimePolicy{}.Admit("runsc")`) is equivalent.
-
-In Go integrations:
-
-```go
-cfg := agenttether.Config{
-    Image:     imageDigest, // sha256:...
-    Heartbeat: time.Second,
-    Lease:     15 * time.Second,
-    Grace:     2 * time.Second,
-}
-profile, err := agenttether.Builtin("claude", agenttether.AdmittedRuntime{}, "claude-sonnet-4-6", cfg) // the zero value is runsc
-```
-
-In the CLI host command:
+Check the result. It must list `--oci-seccomp`:
 
 ```sh
-agent-tether -profile claude -image "$TETHER_IMAGE_claude" -runtime runsc \
-  -endpoint https://model-proxy.example.com/model -tool /opt/tools/handler
+docker info --format '{{json .Runtimes.runsc}}'
 ```
 
-`Docker.Start` passes the full fixed isolation flags (`--network=none`, `--read-only`, `--tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777`, `--runtime=runsc`, `--cgroupns=private`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--security-opt=seccomp=...`, `--pids-limit=128`, `--memory=1g`, `--memory-swap=1g`, `--cpus=1`, `--log-driver=none`, `--user=1000:1000`) and verifies via `docker inspect` that the running container reports `true runsc <pinned-image>` before sending the `start` frame.
+> [!WARNING]
+> Do not leave out `--oci-seccomp`. Without it, gVisor ignores the container's seccomp filter and AgentTether refuses to start.
 
-## What the runner verifies under `runsc`
+Write any other `runsc` flag as `--flag=value`, for example `--debug=true`.
 
-Before executing the vendor CLI, `/agent-tether-runner` runs `preflight("runsc")` and fails closed if any check fails:
+## Turn on production mode
 
-- Guest kernel release matches `4.19.0-gvisor`.
-- `/proc/self/cgroup` exposes the pinned gVisor `:memory:` hierarchy and `/sys/fs/cgroup/memory.events` is absent.
-- Outer seccomp sentinel: `getsid(2147483647)` returns `ENOMSG`, proving the OCI seccomp profile is active.
-- Process dumpability is disabled (`PR_SET_DUMPABLE=0`), verified from a child process (`inspect-parent`) attempting to open `/proc/<ppid>/{environ,mem,fd/0}`.
-- Before `execve` of the CLI binary, the inner BPF seccomp filter (`cmd/agent-tether-runner/confinement_linux.go`) is installed and verified with both `tgkill(1, 1, 0) == EPERM` and `getsid(2147483646) == ENOMSG`.
+```sh
+export AGENT_TETHER_PRODUCTION=1
+```
 
-## Behavioral differences from `runc`
+Any value turns it on, even `0`. Unset the variable to turn it off.
 
-Operators migrating from `runc` to `runsc` must account for four platform differences:
+AgentTether then refuses `runc`, `insecure-dev` and [code mode](code-mode.md), even if a flag allows them.
 
-1. **No Landlock inside gVisor.** gVisor's Sentry returns `ENOSYS` for `landlock_create_ruleset`. Filesystem isolation under `runsc` is enforced by the read-only container rootfs, the `noexec`/`nosuid` 64 MiB `/tmp` tmpfs, dropped capabilities and gVisor's gofer filesystem boundary.
-2. **OOM attribution uses Docker daemon events.** gVisor does not expose guest `/sys/fs/cgroup/memory.events` counters, so a guest-only kill inside the container is reported as `cli_exit`. Container-level OOM attribution relies on the host querying Docker daemon events (`confirmedOOM`) and requires both an `oom` event and a `die` event with exit code `137` for the same unique container name. Ensure the Docker daemon retains container events for at least the attempt duration plus `Grace`.
-3. **DNS egress counters.** The runner does not count refused DNS lookups, so `Result.Egress` and the `agent_tether.egress` attribute are always zero. That does not prove no lookup was attempted, though `--network=none` prevents any external packet delivery.
-4. **No `nodev` inside gVisor.** gVisor accepts the `nodev` option on `/tmp` but does not enforce or report it. The box runs as UID 1000 with every capability dropped, so it cannot create a device node, and the runner refuses to start under gVisor unless an attempt to create one fails.
+Your commands stay the same, because gVisor is the default. In Go, the zero `AdmittedRuntime` is gVisor:
 
-## Pre-deploy verification and operational checklist
+```go
+profile, err := tether.Builtin("claude", tether.AdmittedRuntime{}, "claude-sonnet-4-6", cfg)
+```
 
-Before promoting a new gVisor version, runner binary or profile image to production:
+Before each run, AgentTether checks that Docker has gVisor with the right flag, and that the container really runs under it. It also sets the container's limits and turns its network off (`--network=none`). See [gVisor internals](gvisor-internals.md#container-flags) for every flag.
 
-1. Build the profile images, verify nonempty image IDs, run the image env/history variable-name check (`images/check.sh`) and run the conformance suite under `runsc` in a fail-fast subshell so a failed build, empty image ID or failed check aborts before container tests can skip:
-   ```sh
-   (
-     set -eu
-     TETHER_IMAGE_claude=$(make image PROFILE=claude)
-     TETHER_IMAGE_codex=$(make image PROFILE=codex)
-     test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex"
-     export TETHER_IMAGE_claude TETHER_IMAGE_codex
-     export TETHER_TEST_IMAGE="$TETHER_IMAGE_claude"
-     bash images/check.sh "$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex"
-     TETHER_RUNTIME=runsc go test -race -count=1 ./...
-   )
-   ```
-   Note that `images/check.sh` inspects only `.Config.Env` and `docker image history` layer commands for selected credential-like variable names (`*API_KEY=`, `*AUTH_TOKEN=`, `*SECRET=`, `*CREDENTIAL=`, `*PASSWORD=`, `*PRIVATE_KEY=`, `*ACCESS_KEY_ID=`, `*(HTTP|HTTPS|FTP|ALL)_PROXY=`); it does not scan image filesystem contents or arbitrarily named variables, so build images in a clean environment with no secrets in the build context or Dockerfile. Confirm `conformance.Profile`, `conformance.Docker`, `conformance.ProfileWithAttachment` and `TestIndependentWatchdog` all pass.
-2. Run the TLA+ attempt and session state machine checks (`bash model/run.sh`) and bounded fuzzing across every target (`FUZZ_TIME=10s bash scripts/fuzz.sh`); per-target commands are in [SECURITY-REVIEW.md](../SECURITY-REVIEW.md#fuzz-targets).
-3. Wire OpenTelemetry (`github.com/airheartdev/agent-tether/otel`) in production and alert on sustained spikes in `agent_tether.limit_hits` (`oom`, `lease`, `deadline`, `turns`, `frame_size`, `attachment_count`, `attachment_size`, `attachment_total_size`), `agent_tether.refusals` and `ErrSandbox` startup failures.
-4. Keep all real provider credentials strictly on the host (`G1`); rotate any credential immediately if suspected exposed outside the host process.
+## Before you deploy
+
+Do this for each new gVisor version, runner or image.
+
+### 1. Build and test
+
+This stops at the first failure, so a missing image cannot skip the tests:
+
+```sh
+(
+  set -eu
+  TETHER_IMAGE_claude=$(make image PROFILE=claude)
+  TETHER_IMAGE_codex=$(make image PROFILE=codex)
+  test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex"
+  export TETHER_IMAGE_claude TETHER_IMAGE_codex
+  export TETHER_TEST_IMAGE="$TETHER_IMAGE_claude"
+  bash images/check.sh "$TETHER_IMAGE_claude" "$TETHER_IMAGE_codex"
+  TETHER_RUNTIME=runsc go test -race -count=1 ./...
+)
+```
+
+`conformance.Profile`, `conformance.Docker`, `conformance.ProfileWithAttachment` and `TestIndependentWatchdog` must all pass.
+
+`images/check.sh` looks for credential-like variable names, such as `*API_KEY=`, in two places: `.Config.Env` and the commands in `docker image history`. It does not scan the files in an image or look for other names. Build in a clean environment, with no secrets in the build context or Dockerfile.
+
+### 2. Check the models and fuzz
+
+```sh
+bash model/run.sh
+FUZZ_TIME=10s bash scripts/fuzz.sh
+```
+
+The [review packet](../SECURITY-REVIEW.md#fuzz-targets) has a command for each fuzz target.
+
+### 3. Set up alerts
+
+Turn on [telemetry](telemetry.md). Alert when `agent_tether.limit_hits` or `agent_tether.refusals` stays high, and when a run fails to start with `ErrSandbox`.
+
+### 4. Keep keys on the host
+
+If a provider key may have left your host process, replace it at once.
+
+## What differs from runc
+
+| | Under gVisor |
+|---|---|
+| Out of memory (OOM) | Found from Docker's events, not from inside the container. Keep Docker's events for at least the length of a run plus `Grace`. A kill that Docker does not see is reported as `cli_exit`. |
+| File isolation | Landlock is not available. The read-only file system, a small `/tmp` and dropped privileges do the work. |
+| Refused DNS lookups | Not counted, so `Result.Egress` is always zero. That does not prove that no lookup was tried. |
+
+[gVisor internals](gvisor-internals.md#behavioral-differences-from-runc) has the details.
+
+## Warm pool
+
+A warm pool starts containers ahead of time, so a run does not wait for one. Wrap your starter in `NewWarmPool(WarmPoolConfig{...})`.
+
+- Each container serves one attempt at most.
+- One that waits longer than `MaxAge` is replaced. `MaxAge` must be less than `Lease`.
+- A run with its own memory, `/tmp`, process, CPU or frame limit starts a new container instead.
+- `WarmPoolConfig.OnEvent` reports startup time and whether the container was warm.
+- Call `pool.Close()` when you shut down.
+
+## Other starters
+
+AgentTether starts containers with the Docker CLI only. D3 (starters beyond the Docker CLI, including Docker Engine API, containerd/nerdctl, and Kubernetes) is deferred.

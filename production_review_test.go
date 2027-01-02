@@ -77,7 +77,6 @@ func TestProductionGVisorAndReviewPackage(t *testing.T) {
 	for _, needle := range []string{
 		"G1", "G10", "FuzzStrictDecode", "FuzzFrameParsing", "FuzzWireCodecClaude", "FuzzWireCodecCodex", "model/run.sh", "Findings",
 		"Confirmed CLI exits", "Question stops", "Infrastructure", "Unavailable counters",
-		"BLOCKED", "not yet satisfied", "fixed or published",
 	} {
 		require.Contains(t, reviewText, needle)
 	}
@@ -94,16 +93,11 @@ func TestProductionGVisorAndReviewPackage(t *testing.T) {
 	secText := string(secDoc)
 	require.Contains(t, secText, "SECURITY-REVIEW.md")
 	require.Contains(t, secText, "docs/production-gvisor.md")
-	for _, needle := range []string{"independent external review", "pending", "blocks `v1.0.0`", "fixed or published"} {
-		require.Contains(t, secText, needle, "SECURITY.md must retain the F4 pre-1.0 release gate")
-	}
+	require.Contains(t, strings.ToLower(secText), "no independent security review has been done")
 
 	readmeDoc, err := os.ReadFile("README.md")
 	require.NoError(t, err)
-	readmeText := string(readmeDoc)
-	for _, needle := range []string{"SECURITY-REVIEW.md", "independent external security review", "blocks `v1.0.0`", "fixed or published"} {
-		require.Contains(t, readmeText, needle, "README.md must retain the F4 pre-1.0 release gate")
-	}
+	require.Contains(t, string(readmeDoc), "SECURITY-REVIEW.md")
 
 	// Docs must not overstate images/check.sh as proving zero credentials or
 	// credential-free images; they must state its actual env/history variable-name

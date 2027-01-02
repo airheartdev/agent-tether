@@ -170,26 +170,29 @@ func TestReleaseWorkflowStandardToolsAndPinning(t *testing.T) {
 	require.Contains(t, yml, `"LICENSES-linux-${ARCH}.txt"`)
 
 	// The documents must not send a reader to an image or signature that no release has.
-	for _, doc := range []string{"README.md", "SECURITY.md", "docs/release.md"} {
+	docs, err := filepath.Glob(filepath.Join("docs", "*.md"))
+	require.NoError(t, err)
+	require.NotEmpty(t, docs)
+	for _, doc := range append(docs, "README.md", "SECURITY.md") {
 		raw, err := os.ReadFile(doc)
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "ghcr.io", "%s must not refer to published images", doc)
 		require.NotContains(t, string(raw), "cosign verify", "%s must not refer to image signatures", doc)
 	}
 
-	// README must document how to verify a downloaded release and how to compare images
+	// The images and releases guide must document how to verify a downloaded release and how to compare images
 	// a reader built, with the script and with standard commands.
-	readmeRaw, err := os.ReadFile("README.md")
+	guideRaw, err := os.ReadFile("docs/images-and-releases.md")
 	require.NoError(t, err)
-	readme := string(readmeRaw)
-	require.Contains(t, readme, "gh attestation verify")
-	require.Contains(t, readme, "sha256sum -c SHA256SUMS-linux-")
-	require.Contains(t, readme, "--claude-meta")
-	require.Contains(t, readme, "--codex-meta")
-	require.Contains(t, readme, ".metadata.json")
-	require.Contains(t, readme, "skopeo --insecure-policy copy --all --preserve-digests --digestfile")
-	require.Contains(t, readme, "skopeo --insecure-policy --override-os linux --override-arch")
-	require.Contains(t, readme, `jq -r '.["containerimage.digest"]'`)
+	guide := string(guideRaw)
+	require.Contains(t, guide, "gh attestation verify")
+	require.Contains(t, guide, "sha256sum -c SHA256SUMS-linux-")
+	require.Contains(t, guide, "--claude-meta")
+	require.Contains(t, guide, "--codex-meta")
+	require.Contains(t, guide, ".metadata.json")
+	require.Contains(t, guide, "skopeo --insecure-policy copy --all --preserve-digests --digestfile")
+	require.Contains(t, guide, "skopeo --insecure-policy --override-os linux --override-arch")
+	require.Contains(t, guide, `jq -r '.["containerimage.digest"]'`)
 
 	// Reproducibility verification must use standard OCI tooling (skopeo) rather
 	// than a custom OCI archive/descriptor parser.

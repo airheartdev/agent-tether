@@ -22,7 +22,7 @@ func TestReadScratchWithTheLargestLimitReturnsTheFile(t *testing.T) {
 	require.Equal(t, "contents", out)
 }
 
-// README.md, "E3": the scratch capacity holds whatever sizes a program gives
+// docs/code-mode-internals.md, "E3": the scratch capacity holds whatever sizes a program gives
 // its files. Sparse files that together claim more than an int64 are over it.
 func TestScratchCapacityHoldsWhenSizesOverflow(t *testing.T) {
 	total, err := addScratchSize(0, 1<<62, math.MaxInt64)

@@ -1187,16 +1187,22 @@ func TestCLIDefaultsToRunscAndRequiresRuncOptOut(t *testing.T) {
 }
 
 func TestDocumentedAttemptCommandUsesDefaultRunsc(t *testing.T) {
-	readmePath := filepath.Join("..", "..", "README.md")
-	readmeAbs, err := filepath.Abs(readmePath)
+	for _, doc := range []string{"README.md", "docs/quickstart.md"} {
+		t.Run(doc, func(t *testing.T) { testDocumentedAttemptCommand(t, doc) })
+	}
+}
+
+func testDocumentedAttemptCommand(t *testing.T, doc string) {
+	t.Helper()
+	repo, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
-	raw, err := os.ReadFile(readmePath)
+	raw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(doc)))
 	require.NoError(t, err)
 	content := strings.ReplaceAll(string(raw), "\r\n", "\n")
 
 	// Extract the first ```sh block under "## Run one attempt".
 	sectionIdx := strings.Index(content, "## Run one attempt\n")
-	require.NotEqual(t, -1, sectionIdx, "README.md must contain a Run one attempt section")
+	require.NotEqual(t, -1, sectionIdx, "%s must contain a Run one attempt section", doc)
 	section := content[sectionIdx:]
 	blockStart := strings.Index(section, "```sh\n")
 	require.NotEqual(t, -1, blockStart, "Run one attempt section must contain a shell code block")
@@ -1242,7 +1248,7 @@ func TestDocumentedAttemptCommandUsesDefaultRunsc(t *testing.T) {
 	for _, tok := range tokens[1:] {
 		tok = strings.Trim(tok, `"`)
 		tok = strings.ReplaceAll(tok, "$TETHER_IMAGE_claude", image)
-		tok = strings.ReplaceAll(tok, "$PWD", filepath.Dir(readmeAbs))
+		tok = strings.ReplaceAll(tok, "$PWD", repo)
 		args = append(args, tok)
 	}
 

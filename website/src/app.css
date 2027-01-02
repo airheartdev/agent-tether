@@ -1,0 +1,319 @@
+@font-face {
+	font-family: Geist;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Arial at Geist's width and height, so the text does not move when Geist arrives. */
+@font-face {
+	font-family: 'Geist fallback';
+	src: local('Arial');
+	size-adjust: 102.3%;
+	ascent-override: 98.7%;
+	descent-override: 28.3%;
+	line-gap-override: 0%;
+}
+
+:root {
+	color-scheme: light dark;
+	--bg: #f7f8f8;
+	--ink: #0e1012;
+	--sub: #50565c;
+	--rule: #c3c8cc;
+	--control: #7c838a;
+	--stage: #e1e4e6;
+	--code: #e9ebed;
+	/* The edge of a metal button, light and dark. Each must show against the page. */
+	--rim: #aab1b7;
+	--rim-deep: #08090a;
+	--bar: 64px;
+	/* The space between two sections of the home page. */
+	--section: 128px;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0d0f11;
+		--ink: #eff1f2;
+		--sub: #a4abb1;
+		--rule: #363c41;
+		--control: #7c858d;
+		--stage: #15181b;
+		--code: #1a1e21;
+		--rim: #d5dade;
+		--rim-deep: #4d545a;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+html {
+	scroll-padding-top: 24px;
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font:
+		16px/1.55 Geist,
+		'Geist fallback',
+		Arial,
+		sans-serif;
+}
+h1,
+h2,
+h3,
+h4,
+p {
+	margin: 0;
+}
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+	letter-spacing: -0.015em;
+	line-height: 1.2;
+}
+a {
+	color: inherit;
+	text-decoration-color: var(--control);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+	transition:
+		color 140ms ease,
+		text-decoration-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+	a:where(:hover) {
+		color: var(--ink);
+		text-decoration-color: var(--ink);
+		text-decoration-thickness: 2px;
+	}
+}
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+code,
+pre {
+	font-family: var(--mono);
+	font-size: 0.86em;
+}
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+::selection {
+	background: var(--ink);
+	color: var(--bg);
+}
+
+.wrap {
+	max-width: 1376px;
+	margin: 0 auto;
+	padding: 0 32px;
+}
+/* The home page's one grid, so every section starts on the same lines. */
+.grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 48px;
+}
+.grid > .wide {
+	grid-column: span 2;
+}
+.button {
+	display: inline-block;
+	padding: 8px 16px;
+	border: 1px solid var(--ink);
+	border-radius: 99px;
+	background: var(--bg);
+	color: var(--ink);
+	line-height: 1.35;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		transform 140ms var(--ease-out),
+		background-color 140ms ease,
+		box-shadow 200ms ease;
+}
+/* Liquid metal: a soft face inside a chrome rim. The rim is a disc of light and dark
+   bands behind the face. Turning it makes the bands run around the edge. */
+.button.primary {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	padding: 10px 19px;
+	border: 0;
+	background: none;
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 0.22),
+		0 6px 14px -4px rgb(0 0 0 / 0.28);
+	color: #0e1012;
+	font-weight: 550;
+}
+.button.primary::before,
+.button.primary::after {
+	content: '';
+	position: absolute;
+}
+.button.primary::before {
+	z-index: -2;
+	left: -6%;
+	top: 50%;
+	width: 112%;
+	aspect-ratio: 1;
+	margin-top: -56%;
+	background: conic-gradient(
+		from 200deg,
+		var(--rim),
+		#fff 30deg,
+		#8a9198 52deg,
+		var(--rim-deep) 66deg 84deg,
+		#fff 92deg,
+		var(--rim) 130deg,
+		#fff 190deg,
+		#70777e 222deg,
+		var(--rim-deep) 240deg 262deg,
+		#fff 270deg,
+		var(--rim)
+	);
+	animation: rim 7s linear infinite paused;
+}
+.button.primary::after {
+	z-index: -1;
+	inset: 2px;
+	border-radius: inherit;
+	background: linear-gradient(#f6f7f8, #d9dde0);
+	transition: filter 200ms ease;
+}
+@keyframes rim {
+	to {
+		rotate: 1turn;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* .flow runs with the metal above it, and stops with its Pause motion button. */
+	:root:has([data-motion='on']) .button.flow::before,
+	.button.primary:focus-visible::before {
+		animation-play-state: running;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.button.primary:hover::before {
+			animation-play-state: running;
+		}
+	}
+}
+@media (forced-colors: active) {
+	.button.primary {
+		border: 1px solid;
+	}
+}
+.button:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.button:hover {
+		background-color: color-mix(in srgb, var(--ink) 12%, var(--bg));
+	}
+	.button.primary:hover {
+		box-shadow:
+			0 1px 2px rgb(0 0 0 / 0.22),
+			0 10px 20px -4px rgb(0 0 0 / 0.38);
+	}
+	.button.primary:hover::after {
+		filter: brightness(1.04);
+	}
+	.code .copy:hover {
+		border-color: var(--ink);
+	}
+}
+.skip {
+	position: absolute;
+	left: 16px;
+	top: -60px;
+	z-index: 10;
+	padding: 8px 14px;
+	background: var(--ink);
+	color: var(--bg);
+}
+.skip:focus {
+	top: 12px;
+}
+
+.code {
+	position: relative;
+	margin: 16px 0;
+	border-radius: 8px;
+	background: var(--code);
+}
+.code pre {
+	margin: 0;
+	padding: 16px;
+	overflow-x: auto;
+	tab-size: 2;
+	font-size: 13.5px;
+	line-height: 1.6;
+}
+/* Room at the end of each line, so a long one can scroll clear of the button. */
+.code code {
+	display: inline-block;
+	min-width: 100%;
+	padding-right: 72px;
+	font-size: inherit;
+}
+.code .copy {
+	position: absolute;
+	top: 9px;
+	right: 9px;
+	padding: 3px 10px;
+	border: 1px solid var(--control);
+	border-radius: 99px;
+	background: var(--code);
+	font-size: 13px;
+	cursor: pointer;
+	transition: transform 140ms var(--ease-out);
+}
+.code .copy[hidden] {
+	display: none;
+}
+.code .copy:active {
+	transform: scale(0.97);
+}
+.t-comment {
+	color: var(--sub);
+}
+.t-keyword,
+.t-function {
+	font-weight: 600;
+}
+
+@media (max-width: 900px) {
+	:root {
+		--section: 80px;
+	}
+	.grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 32px;
+	}
+	.grid > .wide {
+		grid-column: auto;
+	}
+	.wrap {
+		padding: 0 18px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.button:active,
+	.code .copy:active {
+		transform: none;
+	}
+}

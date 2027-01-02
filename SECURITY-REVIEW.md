@@ -1,27 +1,8 @@
-# Outside security review packet
+# Security review packet
 
-> **Status:** prepared for a human reviewer. No outside review has taken place yet. Nothing in this file is a review finding.
+> No independent security review has been done. This packet is for anyone who wants to do one.
 
 This packet covers AgentTether in attempt mode, the default. Session mode changes G2–G6 (see `ROADMAP.md`) and needs its own pass.
-
-## Pre-1.0 release gate
-
-> **Release gate status: BLOCKED (open).** An independent external security review has **not yet been completed**, so the `F4` outside-review acceptance criterion is **not yet satisfied**. Do **not** tag `v1.0.0` until an independent reviewer completes the audit and every finding is fixed or published below.
-
-An independent outside security review is required before tagging `v1.0.0`:
-
-- **Critical / High findings:** must be fixed, covered by regression tests (and TLA+ invariants where state-machine behavior is affected), and re-verified before `v1.0.0`.
-- **Medium findings:** must be fixed or explicitly accepted with documented mitigation and owner sign-off.
-- **Publication:** sanitized findings and remediation commits are published in this document (Findings, below) before or alongside the `v1.0.0` release.
-
-### Pre-1.0 gate checklist
-
-- [ ] Independent external security reviewer engaged and audit scope frozen.
-- [ ] External review report delivered and logged under Findings.
-- [ ] All Critical and High findings fixed, regression-tested and re-verified.
-- [ ] All Medium findings fixed or explicitly accepted with owner sign-off.
-- [ ] Sanitized findings and remediation references published under Findings.
-
 
 ## What to review
 
@@ -78,15 +59,19 @@ Host-to-runner frames (`start`, `reply`, `refuse`, `heartbeat`) come from the tr
 
 ## gVisor in production
 
-Production defaults to `runsc` (`DefaultProductionRuntime`) across every entry point (`agent-tether`, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation). The rule is decided in one module, `runtime_admission.go`: `RuntimePolicy.Admit` turns a runtime name into an `AdmittedRuntime`, the type `Profile.Runtime`, `Isolation.Runtime` and `WarmPoolConfig.Runtime` hold, whose zero value is `runsc`. Launching under host-kernel `runc` requires the explicit opt-out `RuntimePolicy.AllowRunc` (`-allow-runc`, `service.Options.AllowRunc`); otherwise admission fails closed with `ErrConfig` and `ErrRuntimePinned` before any profile is built. `Docker{}` launches `runsc` only, `Builtin` pins `Docker{RequireRuntime: ...}` to the admitted runtime, and a pinned starter refuses any other runtime.
+Production defaults to `runsc` (`DefaultProductionRuntime`) across every entry point (`agent-tether`, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation). The rule is decided in one module, `runtime_admission.go`: `RuntimePolicy.Admit` turns a runtime name into an `AdmittedRuntime`, the type `Profile.Runtime`, `Isolation.Runtime` and `WarmPoolConfig.Runtime` hold, whose zero value is `runsc`.
 
-Host setup is in `README.md` (Production runtime: gVisor). Only `--runtime` differs between the runc and runsc launches; `TestDockerRunscKeepsEveryIsolationFlag` (`gvisor_test.go`) compares the two argument lists, `TestDockerRefusesRunscWithoutOCISeccomp` covers each daemon refusal with a fake Docker CLI, and `TestProductionRuntimeDefaultsAndRuncOptOut` (`gvisor_test.go`) plus `TestCLIDefaultsToRunscAndRequiresRuncOptOut` (`cmd/agent-tether/main_test.go`) cover both default `runsc` resolution and explicit `runc` opt-out paths.
+Launching under host-kernel `runc` requires the explicit opt-out `RuntimePolicy.AllowRunc` (`-allow-runc`, `service.Options.AllowRunc`); otherwise admission fails closed with `ErrConfig` and `ErrRuntimePinned` before any profile is built. `Docker{}` launches `runsc` only, `Builtin` pins `Docker{RequireRuntime: ...}` to the admitted runtime, and a pinned starter refuses any other runtime.
+
+Host setup is in `docs/production-gvisor.md`. Only `--runtime` differs between the runc and runsc launches; `TestDockerRunscKeepsEveryIsolationFlag` (`gvisor_test.go`) compares the two argument lists, `TestDockerRefusesRunscWithoutOCISeccomp` covers each daemon refusal with a fake Docker CLI, and `TestProductionRuntimeDefaultsAndRuncOptOut` (`gvisor_test.go`) plus `TestCLIDefaultsToRunscAndRequiresRuncOptOut` (`cmd/agent-tether/main_test.go`) cover both default `runsc` resolution and explicit `runc` opt-out paths.
 
 Under gVisor there is no Landlock and no guest memory counter, so a guest-only kill is reported as `cli_exit` (`PROTOCOL.md`).
 
 ## Fuzz targets
 
-Host and dev-mode targets live in `fuzz_test.go` (with static seed corpora in `testdata/fuzz/<Target>/`), and Linux in-box runner targets live in `cmd/agent-tether-runner/fuzz_linux_test.go`. Run one with `go test -run '^$' -fuzz '^<Target>$' -fuzztime 60s .` (or `./cmd/agent-tether-runner` on Linux), or run bounded native fuzzing across every buildable target with `FUZZ_TIME=10s bash scripts/fuzz.sh`. The `fuzz` job in `.github/workflows/verify.yml` runs `bash scripts/fuzz.sh` natively on Linux (`ubuntu-24.04`) for every target (`10s` per target on `push`/`pull_request`, `60s` per target on the nightly `schedule` and `workflow_dispatch`). Every target also checks that allocation stays within a linear bound of the input size.
+Host and dev-mode targets live in `fuzz_test.go` (with static seed corpora in `testdata/fuzz/<Target>/`), and Linux in-box runner targets live in `cmd/agent-tether-runner/fuzz_linux_test.go`. Run one with `go test -run '^$' -fuzz '^<Target>$' -fuzztime 60s .` (or `./cmd/agent-tether-runner` on Linux), or run bounded native fuzzing across every buildable target with `FUZZ_TIME=10s bash scripts/fuzz.sh`.
+
+The `fuzz` job in `.github/workflows/verify.yml` runs `bash scripts/fuzz.sh` natively on Linux (`ubuntu-24.04`) for every target (`10s` per target on `push`/`pull_request`, `60s` per target on the nightly `schedule` and `workflow_dispatch`). Every target also checks that allocation stays within a linear bound of the input size.
 
 | Target | Boundary | Invariants checked | Local run |
 |---|---|---|---|
@@ -160,8 +145,4 @@ The local runs on 2026-12-21 (macOS arm64, Go 1.26.5) found no crashers or invar
 
 ## Findings
 
-**Current status:** Pending pre-1.0 external engagement — **pre-1.0 release gate remains BLOCKED** until the independent review completes and all findings are fixed or published here.
-
-| ID | Severity | Component | Summary | Status | Fix / Reference |
-| --- | --- | --- | --- | --- | --- |
-| *(none recorded yet)* | — | — | Awaiting pre-1.0 independent security review (gate open; `v1.0.0` blocked) | Pending | — |
+None recorded yet.

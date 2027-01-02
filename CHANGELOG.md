@@ -2,7 +2,7 @@
 
 ## v0.1.0-rc.4
 
-A release candidate. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** gVisor (`runsc`) is the default runtime, so test it on your own host first. No release is supported for production use, and the independent security review is still pending.
+A release candidate. **It has been tested only on GitHub's hosted runners and developer machines, not on a production server.** gVisor (`runsc`) is the default runtime, so test it on your own host first. No release is supported for production use, and no independent security review has been done.
 
 Supported for now: attempt mode and session mode on `linux/arm64` and `linux/amd64`, and code mode on `linux/arm64` under `runc` only. Native Windows is unsupported.
 

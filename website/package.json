@@ -1,0 +1,42 @@
+{
+	"name": "agent-tether-website",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest run",
+		"test:browser": "playwright test"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
+		"@fontsource-variable/geist": "6.0.2",
+		"@playwright/test": "1.65.1",
+		"@sveltejs/adapter-static": "4.0.3",
+		"@sveltejs/kit": "3.7.1",
+		"@sveltejs/vite-plugin-svelte": "7.4.0",
+		"@types/node": "22.20.8",
+		"github-slugger": "2.0.0",
+		"marked": "18.4.5",
+		"shiki": "4.8.3",
+		"svelte": "5.64.0",
+		"svelte-check": "4.8.2",
+		"typescript": "6.0.3",
+		"vite": "8.4.6",
+		"vitest": "5.1.2"
+	},
+	"overrides": {
+		"@axe-core/playwright": {
+			"playwright-core": "1.65.1"
+		}
+	}
+}

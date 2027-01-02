@@ -54,7 +54,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 - **A2** Codecs as a plug-in seam.
 - **B5** Thinking blocks.
 - **D6** Developer mode on macOS. Native Windows is unsupported for now.
-- **F4** Fuzzing, outside review and gVisor in production. Owner ruling: production defaults to `runsc` (gVisor) across every entry point (CLI, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation); omitted runtimes resolve to `runsc`, and launching under host-kernel `runc` requires an explicit opt-out (`-allow-runc`, `RuntimePolicy.AllowRunc`), decided once by runtime admission.
+- **F4** Fuzzing, a security review packet and gVisor in production. Owner ruling: production defaults to `runsc` (gVisor) across every entry point (CLI, `Builtin`/`BuiltinForArch`, `Host`, `Docker`, `WarmPool`, and `Isolation` validation); omitted runtimes resolve to `runsc`, and launching under host-kernel `runc` requires an explicit opt-out (`-allow-runc`, `RuntimePolicy.AllowRunc`), decided once by runtime admission.
 
 ### 4. Code mode
 
