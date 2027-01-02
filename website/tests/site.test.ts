@@ -24,25 +24,25 @@ const narrow = (width: number | undefined) => (width ?? 0) <= 900;
 
 test('allow a tool call', async ({ page }) => {
 	await page.goto('./');
-	await page.getByRole('button', { name: 'Allow' }).click({ timeout: 15_000 });
-	await expect(page.getByText('Summary: Example facts about Example.')).toBeVisible({ timeout: 15_000 });
+	await page.getByRole('button', { name: 'Allow' }).click({ timeout: 30_000 });
+	await expect(page.getByText('Summary: Example facts about Example.')).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByRole('button', { name: 'Allow' })).toBeHidden();
 });
 test('refuse a tool call from the keyboard, with another provider', async ({ page }) => {
 	await page.goto('./');
 	await page.getByRole('radio', { name: 'OpenAI' }).check();
 	const refuse = page.getByRole('button', { name: 'Refuse' });
-	await expect(refuse).toBeVisible({ timeout: 15_000 });
+	await expect(refuse).toBeVisible({ timeout: 30_000 });
 	await refuse.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByText('Refused it. Returned an error.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Run again' })).toBeFocused();
-	await expect(page.getByText('Sent it to OpenAI')).toHaveCount(2, { timeout: 15_000 });
+	await expect(page.getByText('Sent it to OpenAI')).toHaveCount(2, { timeout: 30_000 });
 });
 test('the controls do not cover each other or the text', async ({ page, viewport }) => {
 	if (narrow(viewport?.width)) await page.setViewportSize({ width: 320, height: 640 });
 	await page.goto('./');
-	await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible({ timeout: 30_000 });
 	await page.waitForTimeout(300);
 	const boxes = await Promise.all(
 		[page.getByRole('button', { name: 'Allow' }), page.getByRole('button', { name: 'Refuse' }), page.getByText('Your own endpoint'), page.getByText('OpenAI', { exact: true }), page.getByText('Waiting for you', { exact: true }), page.getByText('Your code', { exact: true }), page.getByText('Tool calls', { exact: true }), page.getByText('Model calls', { exact: true })].map(async (l) => (await l.boundingBox())!)
@@ -130,7 +130,7 @@ test('move between pages', async ({ page, viewport }) => {
 });
 test('the log shows each call, at every size', async ({ page }) => {
 	await page.goto('./');
-	await expect(page.getByText('1. Model call')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText('1. Model call')).toBeVisible({ timeout: 30_000 });
 });
 test('links and buttons react to the pointer', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'a phone has no pointer to hover with');

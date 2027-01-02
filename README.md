@@ -1,8 +1,8 @@
 # AgentTether
 
-**Add an AI agent to your app, in a secure sandbox.**
+**Tether any AI agent to your app, secured in a sandbox.**
 
-Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider. The agent runs in a container, and your API keys stay outside.
+Use any provider. Control its tool calls. The agent runs in a container, and your API keys stay outside.
 
 > **Prerelease: v0.1.0-rc.4.** Don't use it in production yet, and don't give it production credentials. Its automated checks run on GitHub's hosted Linux runners (arm64 and amd64, with and without gVisor), and it has not been tested on a production server. See [limits](#limits).
 

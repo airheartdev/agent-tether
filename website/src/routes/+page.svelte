@@ -8,9 +8,9 @@
 	let main: HTMLElement;
 	onMount(() => copyButtons(main));
 
-	const title = 'AgentTether: add an AI agent to your app';
+	const title = 'AgentTether: tether any AI agent to your app';
 	const description =
-		'Add an AI agent to your app, in a secure sandbox. Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider.';
+		'Tether any AI agent to your app, secured in a sandbox. Use any provider. Control its tool calls.';
 	const limits = [
 		['Your files', 'Any your account can open', 'None'],
 		['System files', 'Any your account can change', 'The container’s own, read-only'],
@@ -44,9 +44,9 @@
 
 <main id="main" bind:this={main}>
 	<div class="wrap grid hero">
-		<h1 class="wide">Add an AI agent to your app, in a secure sandbox.</h1>
+		<h1 class="wide">Tether any AI agent to your app, secured in a sandbox.</h1>
 		<div>
-			<p class="how">Connect it with two functions. Log, change or refuse its model and tool calls, and use any provider.</p>
+			<p class="how">Use any provider. Control its tool calls.</p>
 			<p class="go"><a class="button primary flow" href={docPath('quickstart')}>Try it locally</a> No API key needed</p>
 			<p class="small">Prerelease {data.release}. Not for production use yet.</p>
 		</div>
