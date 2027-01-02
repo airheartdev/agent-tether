@@ -170,7 +170,10 @@ func TestReleaseWorkflowStandardToolsAndPinning(t *testing.T) {
 	require.Contains(t, yml, `"LICENSES-linux-${ARCH}.txt"`)
 
 	// The documents must not send a reader to an image or signature that no release has.
-	for _, doc := range []string{"README.md", "SECURITY.md", "docs/release.md", "docs/images-and-releases.md", "docs/quickstart.md"} {
+	docs, err := filepath.Glob(filepath.Join("docs", "*.md"))
+	require.NoError(t, err)
+	require.NotEmpty(t, docs)
+	for _, doc := range append(docs, "README.md", "SECURITY.md") {
 		raw, err := os.ReadFile(doc)
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "ghcr.io", "%s must not refer to published images", doc)

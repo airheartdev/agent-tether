@@ -8,13 +8,19 @@ export interface Point {
 /** Where things are, in CSS pixels from the canvas's top left corner. */
 export interface Layout {
 	box: Point & { width: number; height: number };
+	/** The middle of the still picture, which the metal replaces. */
+	center: Point;
 	gaps: { model: Point; tool: Point };
+	/** Where a tool call waits for a decision. */
+	gate: Point;
 	sockets: { model: Point; tool: Point };
 	/** The gaps are in the sandbox's bottom wall, not its right one (phones). */
 	down: boolean;
 }
 export interface Scene {
 	set(state: RunState): void;
+	/** Stops the constant motion, as the reduced motion setting does. */
+	settle(on: boolean): void;
 	destroy(): void;
 }
 
@@ -84,7 +90,8 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 		WebGLUniformLocation | null
 	>;
 
-	const calm = matchMedia('(prefers-reduced-motion: reduce)');
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+	let settled = false;
 	const drop = new Spring(70, 14);
 	const pointer = new Spring(34, 9);
 	const slack = new Spring(26, 4.2);
@@ -128,17 +135,13 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 			pace.settled = true;
 		} else if (mean > 20 && resolution > 1) {
 			pace.before = mean;
-			resolution -= 0.25;
+			resolution = Math.max(1, resolution - 0.25);
 		} else {
 			pace.settled = true;
 		}
 	}
 
 	let place = layout();
-	const center = (): Point => ({
-		x: place.box.x + place.box.width * (place.down ? 0.5 : 0.46),
-		y: place.box.y + place.box.height * 0.52
-	});
 	const scale = () => Math.min(place.box.width / 770, place.box.height / 470) * (place.down ? 1.1 : 1.2);
 
 	function aim(c: Point, s: number) {
@@ -149,10 +152,12 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 		} else if (state?.place === 'arrived') {
 			drop.tx = place.sockets[state.gap!].x;
 			drop.ty = place.sockets[state.gap!].y;
+		} else if (state?.place === 'gate') {
+			drop.tx = place.gate.x;
+			drop.ty = place.gate.y;
 		} else {
-			const along = state?.place === 'gate' ? (place.down ? 46 : 112) : -34;
-			drop.tx = gap.x + (place.down ? 0 : along);
-			drop.ty = gap.y + (place.down ? along : 0);
+			drop.tx = gap.x - (place.down ? 0 : 34);
+			drop.ty = gap.y - (place.down ? 34 : 0);
 		}
 	}
 
@@ -163,7 +168,8 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 		if (!frame) return;
 		last = time;
 		place = layout();
-		const c = center();
+		const calm = reduced.matches || settled;
+		const c = place.center;
 		const s = scale();
 		aim(c, s);
 
@@ -174,7 +180,7 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 
 		const gap = state?.gap && place.gaps[state.gap];
 		const size = gap ? 17 : 0;
-		if (calm.matches) {
+		if (calm) {
 			drop.jump();
 			pointer.tx = c.x;
 			pointer.ty = c.y;
@@ -236,7 +242,7 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 		const straight = place.down ? Math.PI / 2 : 0;
 		const angle = Math.atan2(drop.y - from.y, drop.x - from.x);
 		slack.tx = straight + (angle - straight) * (outside ? 0.45 : 0.25);
-		if (calm.matches) slack.jump();
+		if (calm) slack.jump();
 		else {
 			slack.tx += Math.sin(time * 0.0017) * 0.07;
 			slack.step(dt);
@@ -302,9 +308,9 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 	document.documentElement.addEventListener('pointerleave', () => (hover = undefined), { signal });
 	const home = () => {
 		place = layout();
-		aim(center(), scale());
+		aim(place.center, scale());
 		drop.jump();
-		Object.assign(pointer, { tx: center().x, ty: center().y });
+		Object.assign(pointer, { tx: place.center.x, ty: place.center.y });
 		pointer.jump();
 	};
 	addEventListener('resize', home, { signal });
@@ -318,6 +324,9 @@ export function createScene(canvas: HTMLCanvasElement, layout: () => Layout, los
 		set(next) {
 			if (next.flow && next.flow !== state?.flow) bead.at = next.flow === 'out' ? -0.15 : 1.15;
 			state = next;
+		},
+		settle(on) {
+			settled = on;
 		},
 		destroy() {
 			stop();

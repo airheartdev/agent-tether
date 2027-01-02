@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
 import { manifest } from '../src/lib/docs/manifest.ts';
+import { fragment, vertex } from '../src/lib/home/shader.ts';
 
 /** Every test fails on a console error, which includes anything the security policy blocks, and on a request to another site. */
 const test = base.extend<{ clean: void }>({
@@ -38,12 +39,13 @@ test('refuse a tool call from the keyboard, with another provider', async ({ pag
 	await expect(page.getByRole('button', { name: 'Run again' })).toBeFocused();
 	await expect(page.getByText('Sent it to OpenAI')).toHaveCount(2, { timeout: 15_000 });
 });
-test('the controls do not cover each other or the text', async ({ page }) => {
+test('the controls do not cover each other or the text', async ({ page, viewport }) => {
+	if (narrow(viewport?.width)) await page.setViewportSize({ width: 320, height: 640 });
 	await page.goto('./');
 	await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible({ timeout: 15_000 });
 	await page.waitForTimeout(300);
 	const boxes = await Promise.all(
-		[page.getByRole('button', { name: 'Allow' }), page.getByRole('button', { name: 'Refuse' }), page.getByText('Your own endpoint'), page.getByText('OpenAI', { exact: true }), page.getByText('Your code', { exact: true }), page.getByText('Tool calls', { exact: true }), page.getByText('Model calls', { exact: true })].map(async (l) => (await l.boundingBox())!)
+		[page.getByRole('button', { name: 'Allow' }), page.getByRole('button', { name: 'Refuse' }), page.getByText('Your own endpoint'), page.getByText('OpenAI', { exact: true }), page.getByText('Waiting for you', { exact: true }), page.getByText('Your code', { exact: true }), page.getByText('Tool calls', { exact: true }), page.getByText('Model calls', { exact: true })].map(async (l) => (await l.boundingBox())!)
 	);
 	boxes.forEach((a, i) =>
 		boxes.slice(i + 1).forEach((b, j) => {
@@ -75,6 +77,48 @@ test('copy a command', async ({ page, context, browserName }) => {
 	await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^git clone --branch v/);
 });
+test('copy the home page commands', async ({ page, context, browserName }) => {
+	test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard');
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('./');
+	await page.getByRole('button', { name: 'Copy' }).click();
+	await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('make image PROFILE=claude');
+});
+test('search closes on a click outside, and not on a drag out of the field', async ({ page }) => {
+	await page.goto('docs/quickstart/');
+	await page.getByRole('button', { name: 'Search' }).click();
+	const field = (await page.getByRole('combobox').boundingBox())!;
+	await page.mouse.move(field.x + 20, field.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(2, 2);
+	await page.mouse.up();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.mouse.click(2, 2);
+	await expect(page.getByRole('dialog')).toBeHidden();
+});
+test('the shader compiles', async ({ page }) => {
+	await page.goto('./');
+	const log = await page.evaluate(
+		([vertex, fragment]) => {
+			const gl = document.createElement('canvas').getContext('webgl');
+			if (!gl) return 'no WebGL';
+			const program = gl.createProgram();
+			const logs = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, i) => {
+				const shader = gl.createShader(type)!;
+				gl.shaderSource(shader, [vertex, fragment][i]!);
+				gl.compileShader(shader);
+				gl.attachShader(program, shader);
+				return gl.getShaderInfoLog(shader);
+			});
+			gl.linkProgram(program);
+			return gl.getProgramParameter(program, gl.LINK_STATUS) ? 'linked' : logs.join('\n') + gl.getProgramInfoLog(program);
+		},
+		[vertex, fragment]
+	);
+	test.skip(log === 'no WebGL', 'this browser has no WebGL here');
+	expect(log).toBe('linked');
+});
 test('move between pages', async ({ page, viewport }) => {
 	await page.goto('docs/quickstart/');
 	await page.waitForLoadState('networkidle');
@@ -84,7 +128,8 @@ test('move between pages', async ({ page, viewport }) => {
 	await expect(page.locator('#menu')).toBeHidden();
 	await expect(page).toHaveTitle('Sessions | AgentTether');
 });
-test('no page is wider than the screen', async ({ page }) => {
+test('no page is wider than the screen', async ({ page, viewport }) => {
+	if (narrow(viewport?.width)) await page.setViewportSize({ width: 320, height: 640 });
 	for (const path of ['./', 'docs/', ...manifest.flatMap(({ docs }) => docs.map(({ slug }) => `docs/${slug}/`))]) {
 		await page.goto(path);
 		const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

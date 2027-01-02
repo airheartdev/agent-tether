@@ -36,6 +36,17 @@
 			open();
 		}
 	}
+	// Safari has no closedby. Both the press and the release must be outside, so that
+	// selecting text with a drag does not close the search.
+	let pressedOutside = false;
+	function outside(event: PointerEvent) {
+		const r = dialog.getBoundingClientRect();
+		return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+	}
+	const onpointerdown = (event: PointerEvent) => (pressedOutside = outside(event));
+	const onpointerup = (event: PointerEvent) => {
+		if (!('closedBy' in HTMLDialogElement.prototype) && pressedOutside && outside(event)) dialog.close();
+	};
 	function onmove(event: KeyboardEvent) {
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
@@ -57,9 +68,7 @@
 
 <svelte:window {onkeydown} />
 
-<!-- A click on the backdrop has the dialog itself as its target. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dialog} aria-label="Search the docs" onclick={(event) => event.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-label="Search the docs" closedby="any" {onpointerdown} {onpointerup}>
 	<div class="panel">
 		<div class="field">
 			<!-- svelte-ignore a11y_autofocus -->
@@ -110,13 +119,21 @@
 	}
 	dialog::backdrop {
 		background: rgb(13 15 17 / 0.45);
+		overflow: hidden;
+		overscroll-behavior: contain;
 	}
 	.panel {
 		padding: 14px;
 	}
 	.field {
+		position: sticky;
+		top: 0;
+		z-index: 1;
 		display: flex;
 		gap: 10px;
+		margin: -14px -14px 0;
+		padding: 14px 14px 10px;
+		background: var(--bg);
 	}
 	input {
 		flex: 1;
@@ -130,6 +147,9 @@
 	input:focus-visible {
 		outline-offset: -2px;
 	}
+	input::-webkit-search-cancel-button {
+		appearance: none;
+	}
 	input::placeholder {
 		color: var(--sub);
 		opacity: 1;
@@ -137,13 +157,16 @@
 	p {
 		color: var(--sub);
 		font-size: 14px;
-		margin: 10px 2px 4px;
+		margin: 0 2px 4px;
 		min-height: 1.5em;
 	}
 	ul {
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	li {
+		scroll-margin-top: 80px;
 	}
 	li a {
 		display: block;
@@ -152,7 +175,8 @@
 	}
 	li[aria-selected='true'] a {
 		background: var(--code);
-		box-shadow: inset 2px 0 0 var(--ink);
+		outline: 1px solid var(--ink);
+		outline-offset: -1px;
 	}
 	span {
 		color: var(--sub);

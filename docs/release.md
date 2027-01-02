@@ -65,7 +65,7 @@ bash scripts/verify-release.sh --repo airheartdev/agent-tether --release-tag "$T
   --binary "release-$ARCH/agent-tether-runner-linux-$ARCH"
 ```
 
-Always pass `--release-tag`: it requires a certificate issued to `release.yml` at exactly that tag, and without it any release tag is accepted. The checksums alone prove nothing about the origin, because they come from the same place as the files. The equivalent plain `gh attestation verify` command, and how to rebuild the runner and compare it, are in the [README](images-and-releases.md#what-a-release-contains).
+Always pass `--release-tag`: it requires a certificate issued to `release.yml` at exactly that tag, and without it any release tag is accepted. The checksums alone prove nothing about the origin, because they come from the same place as the files. The equivalent plain `gh attestation verify` command, and how to rebuild the runner and compare it, are in the [images and releases guide](images-and-releases.md#what-a-release-contains).
 
 ## Supported platforms
 

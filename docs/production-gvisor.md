@@ -119,7 +119,7 @@ Host setup, using the release that CI pins in `.github/workflows/verify.yml`:
 )
 ```
 
-Then run the conformance suite on that host with `TETHER_RUNTIME=runsc` (see [Testing](testing.md)). Under gVisor, Landlock and guest memory counters are unavailable; see PROTOCOL.md for the effect on out-of-memory attribution. The review packet is [SECURITY-REVIEW.md](../SECURITY-REVIEW.md); the independent external security review is still pending and blocks `v1.0.0` until its findings are fixed or published. The [gVisor production guide](production-gvisor.md) covers host setup and operation in more detail.
+Then run the conformance suite on that host with `TETHER_RUNTIME=runsc` (see [Testing](testing.md)). Under gVisor, Landlock and guest memory counters are unavailable; see PROTOCOL.md for the effect on out-of-memory attribution. The review packet is [SECURITY-REVIEW.md](../SECURITY-REVIEW.md); the independent external security review is still pending and blocks `v1.0.0` until its findings are fixed or published.
 
 ## Warm pool
 

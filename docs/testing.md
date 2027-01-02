@@ -4,7 +4,15 @@ How to test AgentTether itself, and how to qualify your own profile.
 
 ## Check the images and run the tests
 
-Build the images as in the [quickstart](quickstart.md). Then, in the same shell, check them and run the tests:
+Get the source as in the [quickstart](quickstart.md), then build both images:
+
+```sh
+TETHER_IMAGE_claude=$(make image PROFILE=claude)
+TETHER_IMAGE_codex=$(make image PROFILE=codex)
+test -n "$TETHER_IMAGE_claude" && test -n "$TETHER_IMAGE_codex" && export TETHER_IMAGE_claude TETHER_IMAGE_codex
+```
+
+In the same shell, check them and run the tests:
 
 ```sh
 (

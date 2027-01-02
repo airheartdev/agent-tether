@@ -1,20 +1,13 @@
 <script lang="ts">
-	import { copyFrom } from '#lib/copy.ts';
+	import { copyButtons } from '#lib/copy.ts';
 	import { docPath } from '#lib/paths.ts';
 	let { data } = $props();
 	const doc = $derived(data.doc);
 	let article: HTMLElement;
 
-	// The Markdown is rendered at build time. The copy buttons appear once they can work.
 	$effect(() => {
 		void doc.html;
-		for (const button of article.querySelectorAll<HTMLButtonElement>('.copy')) button.hidden = false;
-		const copy = (event: Event) => {
-			const button = (event.target as Element).closest<HTMLButtonElement>('.copy');
-			if (button) copyFrom(button, button.parentElement?.querySelector('pre')?.textContent ?? '');
-		};
-		article.addEventListener('click', copy);
-		return () => article.removeEventListener('click', copy);
+		return copyButtons(article);
 	});
 </script>
 
@@ -96,6 +89,10 @@
 	article :global {
 		overflow-wrap: break-word;
 
+		/* About 90 characters. Code and tables use the full width. */
+		& > :is(p, ul, ol) {
+			max-width: 62ch;
+		}
 		h1 {
 			font-size: 36px;
 			margin-bottom: 18px;

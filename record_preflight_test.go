@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// docs/production-gvisor.md "Production runtime: gVisor (F4)": a runtime admitted on a development host
+// docs/production-gvisor.md "Runtime selection in detail": a runtime admitted on a development host
 // is refused at every launch boundary once production is declared, and the
 // refusal is ErrRuntimePinned. Recording is a launch boundary, so its refusal
 // must still match ErrRuntimePinned as well as ErrConfig, and its other

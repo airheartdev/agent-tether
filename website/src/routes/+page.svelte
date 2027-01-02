@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { copyFrom } from '#lib/copy.ts';
+	import { copyButtons } from '#lib/copy.ts';
 	import { docPath } from '#lib/paths.ts';
 	import LiveRun from '#lib/home/LiveRun.svelte';
 	let { data } = $props();
-	let live = $state(false);
-	onMount(() => (live = true));
+	let main: HTMLElement;
+	onMount(() => copyButtons(main));
 
 	const title = 'AgentTether: sandbox Claude Code or Codex';
 	const description =
@@ -35,7 +35,7 @@
 	</nav>
 </header>
 
-<main id="main">
+<main id="main" bind:this={main}>
 	<div class="wrap hero">
 		<h1>Sandbox Claude Code or Codex. Control every model and tool call.</h1>
 		<div>
@@ -72,7 +72,7 @@
 			<div class="code">
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<pre tabindex="0"><code>{data.commands}</code></pre>
-				<button class="copy" type="button" hidden={!live} onclick={(event) => copyFrom(event.currentTarget, data.commands)}>Copy</button>
+				<button class="copy" type="button" hidden>Copy</button>
 			</div>
 			<a class="button primary" href="{docPath('quickstart')}#start-the-stand-in-model">Run one attempt</a>
 		</section>
@@ -185,6 +185,18 @@
 		}
 		h1 {
 			font-size: 36px;
+		}
+	}
+	@media (max-width: 600px) {
+		.try .code pre {
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+		}
+	}
+	/* The same button is just below, in the introduction. */
+	@media (max-width: 400px) {
+		nav .button {
+			display: none;
 		}
 	}
 </style>

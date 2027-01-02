@@ -94,12 +94,12 @@ export function createRun(options: { provider: () => string; onchange: (state: R
 		});
 		decide = undefined;
 		if (allowed) {
-			set({ status: 'Running the tool', deciding: false, place: 'arrived' });
+			set({ status: 'Running the tool', deciding: false, place: 'arrived', ...write(tool, 'Allowed. Running it…') });
 			await pause(450, signal);
 			set({ flow: 'in' });
 			await pause(1050, signal);
 		}
-		set({ deciding: false, ...write(tool, allowed ? 'Ran it. Returned “Example facts about Example.”' : 'Refused it. Returned an error.') });
+		set({ status: allowed ? 'Tool finished' : 'Refused', deciding: false, ...write(tool, allowed ? 'Ran it. Returned “Example facts about Example.”' : 'Refused it. Returned an error.') });
 		await back();
 
 		await model('3. Model call');

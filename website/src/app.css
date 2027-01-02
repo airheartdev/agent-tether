@@ -5,6 +5,16 @@
 	src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
 }
 
+/* Arial at Geist's width and height, so the text does not move when Geist arrives. */
+@font-face {
+	font-family: 'Geist fallback';
+	src: local('Arial');
+	size-adjust: 102.3%;
+	ascent-override: 98.7%;
+	descent-override: 28.3%;
+	line-gap-override: 0%;
+}
+
 :root {
 	color-scheme: light dark;
 	--bg: #f7f8f8;
@@ -44,6 +54,7 @@ body {
 	color: var(--ink);
 	font:
 		16px/1.55 Geist,
+		'Geist fallback',
 		Arial,
 		sans-serif;
 }

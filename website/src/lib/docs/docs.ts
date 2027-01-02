@@ -52,8 +52,8 @@ interface Page {
 }
 
 /**
- * Reads the repository's Markdown. Anything that would publish a broken page
- * throws: an unlisted page, a link to nothing, an unsafe link, two release tags.
+ * Reads the repository's Markdown. An unlisted page throws here. A link to nothing,
+ * an unsafe link, and commands that name two releases throw when a page needs them.
  */
 export function createDocs(root: string, base: string, manifest: ManifestGroup[] = siteManifest): Docs {
 	const parser = new Marked({ gfm: true });
@@ -187,14 +187,16 @@ export function createDocs(root: string, base: string, manifest: ManifestGroup[]
 		},
 
 		release() {
+			const clone = /git clone --branch (v\S+)/;
+			for (const file of ['README.md', 'docs/quickstart.md']) {
+				if (!clone.test(read(file))) throw new Error(`${file} names no release tag in its clone command`);
+			}
+			// Commands name the release. Prose may name an older one.
+			const named = /(?:--branch |agent-tether@|--release-tag |refs\/tags\/)(v\d[\w.-]*)/g;
 			const tags = new Set(
-				['README.md', 'docs/quickstart.md'].map((file) => {
-					const tag = /git clone --branch (v\S+)/.exec(read(file))?.[1];
-					if (!tag) throw new Error(`${file} names no release tag in its clone command`);
-					return tag;
-				})
+				['README.md', ...entries.map(({ file }) => file)].flatMap((file) => [...read(file).matchAll(named)].map((match) => match[1]!))
 			);
-			if (tags.size !== 1) throw new Error(`the install commands name different releases: ${[...tags].join(', ')}`);
+			if (tags.size !== 1) throw new Error(`the commands name different releases: ${[...tags].join(', ')}`);
 			return [...tags][0]!;
 		},
 

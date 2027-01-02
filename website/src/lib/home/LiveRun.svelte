@@ -14,12 +14,16 @@
 	let run = $state.raw<RunState>(finished);
 	let live = $state(false);
 	let drawn = $state(false);
+	let paused = $state(false);
+	let scene: Scene | undefined;
 
 	let stage: HTMLElement;
 	let canvas: HTMLCanvasElement;
 	let box: HTMLElement;
 	let modelGap: HTMLElement;
 	let toolGap: HTMLElement;
+	let gate: HTMLElement;
+	let picture: HTMLElement;
 	let toolSocket: HTMLElement;
 	let again: HTMLButtonElement;
 	let player: ReturnType<typeof createRun>;
@@ -31,16 +35,20 @@
 			return { x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top };
 		};
 		const r = box.getBoundingClientRect();
+		const gaps = { model: middle(modelGap), tool: middle(toolGap) };
+		const bottom = r.bottom - origin.top;
 		return {
 			box: { x: r.left - origin.left, y: r.top - origin.top, width: r.width, height: r.height },
-			gaps: { model: middle(modelGap), tool: middle(toolGap) },
+			center: middle(picture),
+			gaps,
+			gate: middle(gate),
 			sockets: { model: middle(stage.querySelector('input:checked')!), tool: middle(toolSocket) },
-			down: matchMedia('(max-width: 900px)').matches
+			down: Math.abs(gaps.model.y - bottom) < 1
 		};
 	}
 
 	onMount(() => {
-		let scene: Scene | undefined = createScene(canvas, layout, () => (drawn = false));
+		scene = createScene(canvas, layout, () => (drawn = false));
 		drawn = scene !== undefined;
 		live = true;
 		player = createRun({
@@ -58,6 +66,10 @@
 		};
 	});
 
+	function restart() {
+		stage.scrollIntoView({ block: 'nearest' });
+		void player.start();
+	}
 	async function decide(yes: boolean) {
 		const focused = document.activeElement?.closest('.decide');
 		player.decide(yes);
@@ -72,8 +84,8 @@
 		<div class="box" bind:this={box}>
 			<i class="top"></i><i class="left"></i><i class="bottom"></i>
 			<i class="wall one"></i><i class="wall two"></i><i class="wall three"></i><i class="wall four"></i>
-			<span class="gap model" bind:this={modelGap}></span><span class="gap tool" bind:this={toolGap}></span>
-			<img class={{ hide: drawn }} src={still} alt="" width="620" height="460" />
+			<span class="gap model" bind:this={modelGap}></span><span class="gap tool" bind:this={toolGap}></span><span class="gate" bind:this={gate}></span>
+			<img bind:this={picture} class={{ hide: drawn }} src={still} alt="" width="620" height="460" />
 			<p class="name"><b>Sandbox</b> Your API keys stay outside</p>
 			<p class="status">{run.status}</p>
 		</div>
@@ -98,9 +110,8 @@
 <section class="wrap log">
 	<div class="head">
 		<h2>What your code saw</h2>
-		<button class={['button', !live && 'hide']} type="button" bind:this={again} onclick={() => player.start()}>Run again</button>
+		<button class={['button', !live && 'hide']} type="button" bind:this={again} onclick={restart}>Run again</button>
 	</div>
-	<p class="note">An example run with a stand-in model and tool. Nothing leaves this page.</p>
 	<div aria-live="polite">
 		<dl>
 			{#each run.log as line (line.call)}
@@ -111,6 +122,12 @@
 			{/each}
 		</dl>
 	</div>
+	<div class="note">
+		<p>An example run with a stand-in model and tool. Nothing leaves this page.</p>
+		{#if drawn}
+			<button class="pause" type="button" onclick={() => scene?.settle((paused = !paused))}>{paused ? 'Resume motion' : 'Pause motion'}</button>
+		{/if}
+	</div>
 </section>
 
 <style>
@@ -119,6 +136,9 @@
 		overflow: hidden;
 	}
 	.stage {
+		/* How far down the wall its two gaps are. */
+		--one: 27%;
+		--two: 77%;
 		position: relative;
 		height: 548px;
 		max-width: 1376px;
@@ -135,8 +155,6 @@
 		visibility: hidden;
 	}
 	.box {
-		--one: 27%;
-		--two: 77%;
 		position: absolute;
 		left: 32px;
 		top: 32px;
@@ -192,6 +210,11 @@
 		top: var(--one);
 	}
 	.gap.tool {
+		top: var(--two);
+	}
+	.gate {
+		position: absolute;
+		right: -112px;
 		top: var(--two);
 	}
 	.box img {
@@ -297,19 +320,36 @@
 	}
 
 	.log {
-		padding-top: 36px;
+		padding-top: 28px;
+	}
+	.pause {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pause {
+			display: none;
+		}
 	}
 	.head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		max-width: 820px;
+		margin-bottom: 12px;
 	}
 	h2 {
 		font-size: 19px;
 	}
 	.note {
-		margin: 4px 0 14px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
 		color: var(--sub);
 		font-size: 15px;
 	}
@@ -378,8 +418,14 @@
 		.gap.model {
 			left: 23px;
 		}
-		.gap.tool {
+		.gap.tool,
+		.gate {
 			left: 62%;
+		}
+		.gate {
+			right: auto;
+			top: auto;
+			bottom: -46px;
 		}
 		.box img {
 			left: 50%;
@@ -413,6 +459,19 @@
 		}
 		dl {
 			min-height: 250px;
+		}
+	}
+	@media (max-width: 420px) {
+		.status {
+			top: 58px;
+			bottom: auto;
+			left: 18px;
+			right: auto;
+		}
+	}
+	@media (max-width: 360px) {
+		.decide .button {
+			padding: 8px 11px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

@@ -4,12 +4,11 @@ import type { SearchEntry } from './types.ts';
 export function search(index: SearchEntry[], query: string, limit = 12): SearchEntry[] {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return [];
-	const count = (text: string, word: string) => {
-		let found = 0;
+	const has = (text: string, word: string) => {
 		for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) {
-			if (at === 0 || !/[a-z0-9]/.test(text[at - 1]!)) found++;
+			if (at === 0 || !/[a-z0-9]/.test(text[at - 1]!)) return true;
 		}
-		return found;
+		return false;
 	};
 	return index
 		.map((entry, order) => {
@@ -18,7 +17,7 @@ export function search(index: SearchEntry[], query: string, limit = 12): SearchE
 			const text = entry.text.toLowerCase();
 			let score = 0;
 			for (const word of words) {
-				const points = (count(heading, word) ? 8 : 0) + (count(title, word) ? 5 : 0) + Math.min(count(text, word), 4);
+				const points = (has(heading, word) ? 8 : 0) + (has(title, word) ? 5 : 0) + (has(text, word) ? 1 : 0);
 				if (!points) return { entry, order, score: 0 };
 				score += points;
 			}

@@ -1,17 +1,20 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DocNav from '#lib/DocNav.svelte';
 	import SearchDialog from '#lib/SearchDialog.svelte';
 	let { data, children } = $props();
 	let search: SearchDialog;
 	let menu: HTMLElement;
+	let live = $state(false);
+	onMount(() => (live = true));
 </script>
 
 <header>
 	<div class="bar">
 		<a class="name" href={resolve('/')}>AgentTether</a>
 		<button class="button menu" type="button" popovertarget="menu">Menu</button>
-		<button class="button" type="button" aria-keyshortcuts="/ Meta+K Control+K" onclick={() => search.open()}>Search</button>
+		<button class={['button', !live && 'hide']} type="button" aria-keyshortcuts="/ Meta+K Control+K" onclick={() => search.open()}>Search</button>
 		<a class="github" href="https://github.com/airheartdev/agent-tether">GitHub</a>
 	</div>
 </header>
@@ -48,6 +51,10 @@
 	}
 	.menu {
 		display: none;
+	}
+	/* Search needs JavaScript. Its place stays, so that nothing moves. */
+	.hide {
+		visibility: hidden;
 	}
 	.columns {
 		display: grid;
@@ -93,6 +100,11 @@
 	@media (max-width: 420px) {
 		.github {
 			display: none;
+		}
+	}
+	@media (max-width: 360px) {
+		.bar .button {
+			padding: 8px 12px;
 		}
 	}
 </style>

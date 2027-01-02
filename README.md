@@ -89,7 +89,8 @@ result, err := host.Run(ctx, input)
 - **Security review:** the independent external security review is still pending. It blocks `v1.0.0` until its findings are fixed or published. See the [review packet](SECURITY-REVIEW.md).
 - **Network:** the sandbox's network is off in this release. A setting to allow it is planned.
 - **gVisor by default:** running without it needs an explicit option, and production needs it.
-- **Platforms:** Linux on arm64 and amd64. macOS is for [development](docs/macos.md). Native Windows isn't supported. [Code mode](docs/code-mode.md) needs Linux on arm64.
+- **Platforms:** Linux on arm64 and amd64. macOS is for [development](docs/macos.md). Native Windows isn't supported. [Code mode](docs/code-mode.md) needs Linux on arm64 and runs only without gVisor, so not in production.
+- **Long Codex tool results:** in a session, Codex shortens a tool result of about 12,000 bytes or more and doesn't tell your program. Keep results under 10 KiB.
 
 ## Documentation
 
