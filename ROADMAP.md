@@ -8,6 +8,8 @@ AgentTether today runs one short attempt: the host rebuilds every request, one r
 
 The current attempt mode stays the default and keeps working unchanged.
 
+**Restrictions are defaults, not requirements.** AgentTether starts locked down, and the host can open it up: network, files and web tools are all the host's choice. A closed network is never required.
+
 ## Guarantees in session mode
 
 Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1.0-rc.3, unless the host turns on something from group 6.
@@ -73,7 +75,7 @@ Session mode is opt-in. In attempt mode every guarantee holds as it does at v0.1
 Each of these is off until the host turns it on, in attempt mode and session mode alike.
 
 - **N1 Folder access.** The host shares folders it names with the sandbox, read-only unless it allows writing.
-- **N2 Network access.** The host chooses no network (the default), a list of allowed sites, or the open web. The list is optional. The host can log requests in either mode.
+- **N2 Network access.** The host chooses no network (the default), a list of allowed sites, or the open web. The list is optional. The choice also covers programs in code mode. The host can log requests either way.
 - **N3 Built-in web search and fetch.** The CLI's own web tools, as a separate setting. Tools that run in the sandbox follow the N2 choice. Search that runs on the model provider's servers has its own switch, because the host can turn it on or off but cannot check each search.
 - **N4 Code mode in more places.** Code mode also works in sessions and under gVisor.
 
